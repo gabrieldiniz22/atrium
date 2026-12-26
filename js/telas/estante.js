@@ -1,2 +1,434 @@
-import { h } from '../ui.js';
-export function montar(el) { el.append(h('p', { class: 'vazio' }, 'Em construção.')); }
+// A estante desenhada: lombadas em pé, na altura, espessura e cor dos livros, sobre prateleiras de madeira.
+import { livros, biblioteca, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
+import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
+import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
+import { descreverLocal } from '../arrumar.js';
+import { h, icone } from '../ui.js';
+import { abrirFicha } from './ficha.js';
+
+/* ---------- texto usado aqui e na tela de arrumar ---------- */
+
+const FORMATO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+export const numero = n => FORMATO.format(n);
+export const quantos = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`;
+export const nomeDoLivro = l => l.titulo || (l.isbn ? 'ISBN ' + l.isbn : 'Livro sem título');
+const autoresDe = l => (l.autores || []).join(', ');
+
+/* ---------- a frase de ordem ---------- */
+
+/** Um select com cara de palavra: o texto aparece na frase e o controle nativo fica por cima. */
+export function escolha(rotulo, opcoes, valor, aoTrocar) {
+  const visto = h('span', { 'aria-hidden': 'true' });
+  const select = h('select', { 'aria-label': rotulo });
+  const el = h('span', { class: 'es-escolha' }, select, visto);
+  const mostrar = () => { visto.textContent = select.selectedOptions[0]?.textContent || ''; };
+  select.addEventListener('change', () => { mostrar(); aoTrocar(select.value); });
+  el.definir = (novas, v) => {
+    select.replaceChildren(...novas.map(o => h('option', { value: o.id }, o.nome)));
+    select.value = v; mostrar();
+  };
+  el.definir(opcoes, valor);
+  return el;
+}
+
+export const ORDEM_INICIAL = ['conteudo', 'tamanho'];
+const LIGACAO = { cor: 'dentro dela', uso: 'dentro dela', autor: 'no mesmo autor', epoca: 'no mesmo autor' };
+
+/** "Ordenar por [Conteúdo] e, dentro dele, por [Tamanho]". Chama `aoTrocar([principal, segundo])`. */
+export function fraseDeOrdem(ordem, aoTrocar) {
+  let [p, s] = ordem;
+  const ligacao = h('span');
+  const outros = () => CRITERIOS.filter(c => c.id !== p);
+  const trocar = () => { ligacao.textContent = ` e, ${LIGACAO[p] || (segundoSoDesempata(p) ? 'no empate' : 'dentro dele')}, por `; };
+  const principal = escolha('Critério principal', CRITERIOS, p, v => {
+    if (v === s) s = p;
+    p = v; segundo.definir(outros(), s); trocar(); aoTrocar([p, s]);
+  });
+  const segundo = escolha('Segundo critério', outros(), s, v => { s = v; aoTrocar([p, s]); });
+  trocar();
+  return h('p', { class: 'es-frase' }, 'Ordenar por ', principal, ligacao, segundo);
+}
+
+/* ---------- a lombada ---------- */
+
+const luminancia = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  .reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+/** Tinta clara ou escura, a que der mais contraste sobre a cor. */
+function tintaSobre(hex) {
+  const y = luminancia(hex);
+  return 1.05 / (y + 0.05) > (y + 0.05) / 0.0565 ? '#ffffff' : '#0b1512';
+}
+
+const SUFIXO = /^(filho|junior|jr\.?|neto|sobrinho)$/;
+function sobrenome(nome) {
+  if (!nome || nome.includes(',')) return (nome || '').split(',')[0];
+  const p = nome.split(/\s+/);
+  // "Santo Agostinho" e "Tomás de Aquino" ficam inteiros
+  if (/^(sao|santo|santa|papa|sto\.?)$/.test(semAcento(p[0])) || (p.length === 3 && p[1] === 'de')) return nome;
+  return p.slice(SUFIXO.test(semAcento(p.at(-1))) && p.length > 2 ? -2 : -1).join(' ');
+}
+
+// largura média de uma letra da Archivo, em relação ao corpo, nas duas larguras usadas
+const LETRA = { 62: 0.40, 75: 0.45 };
+/** Escolhe corpo, número de linhas e o quanto do autor cabe, para o espaço de uma lombada. */
+function compor(titulo, autor, grossura, comprimento) {
+  if (grossura < 12) return null;
+  let melhor = null;
+  for (const nome of [autor, sobrenome(autor), '']) {
+    for (const linhas of [1, 2, 3]) {
+      const teto = Math.min(24, (grossura - 1 - linhas * 1.5) / (linhas * 1.06 + 0.08));
+      if (teto < 9) break;
+      const corpoAutor = Math.max(9, Math.min(13, teto * 0.8));
+      const resta = comprimento - (nome ? nome.length * corpoAutor * LETRA[62] + 12 : 0);
+      if (resta < comprimento * 0.4) continue;
+      const cabe = (linhas * resta * (linhas > 1 ? 0.84 : 0.98)) / Math.max(1, titulo.length * LETRA[62]);
+      const corpo = Math.min(teto, cabe);
+      // o nome vale a pena enquanto o título continua com um corpo bom para a grossura
+      if (!melhor || corpo > melhor.corpo * (melhor.nome === nome ? 1.12 : 1.35)) melhor = { nome, linhas, corpo, corpoAutor, folgado: cabe > teto * 1.16 };
+    }
+  }
+  if (!melhor) return null;
+  melhor.corpo = Math.max(9, Math.round(melhor.corpo * 2) / 2);
+  return melhor;
+}
+
+function preencherLombada(b, livro, l, a) {
+  const titulo = nomeDoLivro(livro), autor = livro.autores?.[0] || '', lendo = livro.status === 'lendo';
+  b.dataset.id = livro.id;
+  b.setAttribute('aria-label', [titulo, autoresDe(livro)].filter(Boolean).join(', '));
+  lendo ? b.setAttribute('aria-description', 'Em leitura') : b.removeAttribute('aria-description');
+  b.className = 'es-lombada' + (livro.cor ? '' : ' es-crua') + (lendo ? ' es-lendo' : '');
+  b.style.cssText = `width:${l}px;height:${a}px` + (livro.cor ? `;--cor:${livro.cor};--letra:${tintaSobre(livro.cor)}` : '');
+  const t = compor(titulo, autor, l, a - 18 - (lendo ? 24 : 0));
+  b.replaceChildren(...(t ? [h('span', { class: 'es-texto', 'aria-hidden': 'true', style: { fontStretch: t.folgado ? '75%' : '62%' } },
+    h('span', { class: 'es-titulo' + (t.linhas > 1 ? ' es-linhas' : ''), style: { fontSize: t.corpo + 'px' } }, titulo),
+    t.nome && h('span', { class: 'es-autor', style: { fontSize: t.corpoAutor + 'px' } }, t.nome))] : []));
+}
+
+/* ---------- distribuição nas prateleiras ---------- */
+
+const VAO = 20;
+/** Corta os grupos em fileiras da largura da tela. Cada fileira traz trechos `{grupo, inicio, largura, livros}`. */
+export function distribuir(grupos, larguraUtil, escala, medirRotulo) {
+  const fileiras = [];
+  let fila = null, x = 0;
+  const nova = () => { fila = { alto: 0, trechos: [] }; fileiras.push(fila); x = 0; };
+  for (const grupo of grupos) {
+    const itens = grupo.livros.map(livro => {
+      const m = medidasDe(livro);
+      return { livro, l: Math.max(5, Math.round(m.espessura * escala)), a: Math.round(Math.min(48, Math.max(8, m.altura)) * escala) };
+    });
+    const rotulo = Math.min(larguraUtil, medirRotulo(grupo));
+    // o grupo só começa no meio de uma prateleira se couberem ali o rótulo e os dois primeiros livros
+    if (!fila || x + VAO + Math.max(rotulo, itens[0].l + (itens[1]?.l || 0)) > larguraUtil) nova(); else x += VAO;
+    for (let i = 0; i < itens.length;) {
+      let j = i, soma = 0;
+      while (j < itens.length && (j === i || x + soma + itens[j].l <= larguraUtil)) { soma += itens[j].l; fila.alto = Math.max(fila.alto, itens[j].a); j++; }
+      const largura = Math.max(soma, i === 0 ? rotulo : 0);
+      fila.trechos.push({ grupo, inicio: i === 0, x, largura, livros: itens.slice(i, j) });
+      x += largura;
+      i = j;
+      if (i < itens.length) nova();
+    }
+  }
+  return fileiras;
+}
+
+let pincel = null;
+function larguraDoTexto(texto, fonte) {
+  pincel ||= document.createElement('canvas').getContext('2d');
+  pincel.font = fonte;
+  return pincel.measureText(texto).width;
+}
+
+/* ---------- busca e filtro ---------- */
+
+const FILTROS_STATUS = [
+  { id: '', nome: 'todos os livros' }, { id: 'lendo', nome: 'os que estou lendo' }, { id: 'quero', nome: 'os que quero ler' },
+  { id: 'lido', nome: 'os que já li' }, { id: '-', nome: 'os sem status' },
+];
+function filtrar(todos, { busca, status, tema }) {
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  const digitos = busca.replace(/[\s-]/g, ''), isbn = /^\d{4,13}x?$/i.test(digitos) ? normalizarISBN(digitos) || digitos : null;
+  return todos.filter(l => {
+    if (status && (status === '-' ? l.status : l.status !== status)) return false;
+    if (tema && (tema === '-' ? l.tema : semAcento(l.tema) !== tema)) return false;
+    if (!palavras.length || (isbn && l.isbn.includes(isbn))) return true;
+    const texto = semAcento([l.titulo, l.subtitulo, autoresDe(l), l.tema].join(' '));
+    return palavras.every(p => texto.includes(p));
+  });
+}
+
+/* ---------- a tela ---------- */
+
+// a busca e os filtros duram enquanto o app está aberto; a ordem e o modo ficam guardados
+const filtros = { busca: '', status: '', tema: '' };
+
+export function montar(el) {
+  let ordem = preferencia('estante.ordem', ORDEM_INICIAL);
+  let modo = preferencia('estante.modo', 'lombadas');
+  let bib = biblioteca(), todos = [], visiveis = [], fileiras = [], atual = null, larguraDesenhada = 0;
+  const lombadas = new Map(); // id do livro para {b, marca}: a mesma lombada é reaproveitada a cada desenho
+
+  /* controles */
+  const contagem = h('p', { class: 'es-contagem numero', role: 'status' });
+  const frase = fraseDeOrdem(ordem, nova => {
+    ordem = nova; salvarPreferencia('estante.ordem', ordem); trocarOrdem();
+  });
+  const porStatus = escolha('Mostrar por status', FILTROS_STATUS, filtros.status, v => { filtros.status = v; desenhar(); });
+  const porTema = escolha('Mostrar por tema', [], '', v => { filtros.tema = v; desenhar(); });
+  const busca = h('input', {
+    type: 'search', placeholder: 'Título, autor ou ISBN', 'aria-label': 'Buscar por título, autor, tema ou ISBN', value: filtros.busca, autocomplete: 'off', enterkeyhint: 'search',
+    oninput: () => { clearTimeout(espera); espera = setTimeout(() => { filtros.busca = busca.value; desenhar(); }, 120); },
+  });
+  let espera = 0;
+  const botaoModo = (id, nome, ic) => h('button', {
+    type: 'button', 'data-modo': id, 'aria-label': nome, title: nome,
+    onclick: () => { if (modo === id) return; modo = id; salvarPreferencia('estante.modo', modo); desenhar(); },
+  }, icone(ic));
+  const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('lombadas', 'Ver as lombadas', 'estante'), botaoModo('lista', 'Ver em lista', 'lista'));
+  const controles = h('div', { class: 'es-controles' },
+    frase, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
+    h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
+  const palco = h('div', { class: 'es-palco' });
+  const resumo = h('div', { class: 'es-resumo', 'aria-hidden': 'true', hidden: true });
+  el.append(h('header', {}, h('h1', {}, 'Estante'), contagem), controles, palco, resumo);
+
+  /* ---------- desenho ---------- */
+
+  function ler() {
+    todos = livros(); bib = biblioteca();
+    const usados = new Map(todos.filter(l => l.tema).map(l => [semAcento(l.tema), l.tema]));
+    const temas = [...bib.temas.map(t => [semAcento(t), t]).filter(([c]) => usados.delete(c)), ...usados].map(([id, nome]) => ({ id, nome }));
+    if (todos.some(l => !l.tema)) temas.push({ id: '-', nome: 'tema não informado' });
+    if (!temas.some(t => t.id === filtros.tema)) filtros.tema = '';
+    porTema.definir([{ id: '', nome: 'todos os temas' }, ...temas], filtros.tema);
+    const ids = new Set(todos.map(l => l.id));
+    for (const id of lombadas.keys()) if (!ids.has(id)) lombadas.delete(id);
+  }
+
+  function desenhar() {
+    esconderResumo();
+    const vazia = !todos.length;
+    controles.hidden = vazia;
+    visiveis = filtrar(todos, filtros);
+    contagem.textContent = vazia ? '' : visiveis.length === todos.length ? quantos(todos.length, 'livro', 'livros') : `${numero(visiveis.length)} de ${quantos(todos.length, 'livro', 'livros')}`;
+    for (const b of modos.children) b.setAttribute('aria-pressed', b.dataset.modo === modo);
+    if (vazia) desenharVazia();
+    else if (!visiveis.length) desenharNada();
+    else (modo === 'lista' ? desenharLista : desenharLombadas)(agrupar(visiveis, ordem, bib));
+    larguraDesenhada = palco.clientWidth;
+  }
+
+  function desenharLombadas(grupos) {
+    // os livros começam na mesma margem do texto; a tábua vai de ponta a ponta
+    palco.className = 'es-palco es-lombadas';
+    const largura = palco.clientWidth, lado = parseFloat(getComputedStyle(el).paddingLeft), escala = largura < 600 ? 9.6 : 10.6;
+    const medir = t => Math.ceil(larguraDoTexto(t, '650 14px Archivo, sans-serif'));
+    fileiras = distribuir(grupos, largura - lado * 2, escala, g => medir(`${g.rotulo} ${numero(g.livros.length)}`) + 24);
+    palco.replaceChildren(h('div', { class: 'es-movel', role: 'group', 'aria-label': 'Livros na estante. Use as setas para andar entre eles.' },
+      fileiras.map(f => h('div', { class: 'es-prateleira', style: { '--alto': f.alto + 'px' } },
+        f.trechos.map(t => h('div', { class: 'es-trecho', style: { left: lado + t.x + 'px', width: t.largura + 'px' } },
+          t.inicio
+            ? h('h2', { class: 'es-placa' }, h('span', {}, t.grupo.rotulo), ' ', h('small', { class: 'numero' }, numero(t.grupo.livros.length)))
+            : medir(t.grupo.rotulo) < t.largura + VAO && h('span', { class: 'es-gravado', 'aria-hidden': 'true' }, t.grupo.rotulo),
+          t.livros.map(lombada)))))));
+    if (!visiveis.some(l => l.id === atual)) atual = fileiras[0].trechos[0].livros[0].livro.id;
+    for (const [id, { b }] of lombadas) b.tabIndex = id === atual ? 0 : -1;
+  }
+
+  function lombada({ livro, l, a }) {
+    const marca = [l, a, livro.titulo, livro.isbn, livro.cor, livro.status, ...livro.autores].join('|');
+    let v = lombadas.get(livro.id);
+    if (!v) lombadas.set(livro.id, v = { b: h('button', { type: 'button' }), marca: '' });
+    if (v.marca !== marca) { preencherLombada(v.b, livro, l, a); v.marca = marca; }
+    return v.b;
+  }
+
+  const medida = l => {
+    const m = medidasDe(l);
+    return { texto: `${numero(m.altura)} × ${numero(m.espessura)} cm`, estimada: m.estimadas.includes('altura') || m.estimadas.includes('espessura') };
+  };
+  const amostra = l => h('span', { class: 'es-amostra' + (l.cor ? '' : ' es-crua'), 'aria-hidden': 'true', style: l.cor ? { '--cor': l.cor } : {} });
+
+  function desenharLista(grupos) {
+    palco.className = 'es-palco es-lista';
+    const abre = l => h('button', { type: 'button', class: 'es-abre', 'data-id': l.id, 'data-foco': l.id }, nomeDoLivro(l));
+    const doGrupo = g => [h('span', {}, g.rotulo), ' ', h('small', { class: 'numero' }, numero(g.livros.length))];
+    if (!matchMedia('(min-width: 860px)').matches) {
+      palco.replaceChildren(...grupos.map(g => h('section', {}, h('h2', {}, doGrupo(g)),
+        h('ul', {}, g.livros.map(l => {
+          const m = medida(l), local = descreverLocal(l.local, bib.moveis);
+          return h('li', {}, amostra(l), h('div', {}, abre(l), autoresDe(l) && h('span', {}, autoresDe(l)),
+            h('small', {}, [l.tema, m.texto + (m.estimada ? ' (estimada)' : ''), local].filter(Boolean).join(', '))));
+        })))));
+      return;
+    }
+    palco.replaceChildren(h('table', {},
+      h('caption', { class: 'es-oculto' }, 'Livros da estante, na ordem escolhida'),
+      h('thead', {}, h('tr', {}, ['Título', 'Autor', 'Tema', 'Altura e espessura', 'Local'].map(t => h('th', { scope: 'col' }, t)))),
+      grupos.map(g => h('tbody', {}, h('tr', { class: 'es-grupo' }, h('th', { scope: 'rowgroup', colspan: 5 }, doGrupo(g))),
+        g.livros.map(l => {
+          const m = medida(l);
+          return h('tr', {}, h('th', { scope: 'row' }, amostra(l), abre(l)), h('td', {}, autoresDe(l)), h('td', {}, l.tema),
+            h('td', { class: 'numero' + (m.estimada ? ' es-fraco' : '') }, m.texto, m.estimada && h('small', {}, ' estimada')),
+            h('td', {}, descreverLocal(l.local, bib.moveis)));
+        })))));
+  }
+
+  function desenharVazia() {
+    palco.className = 'es-palco es-lombadas';
+    palco.replaceChildren(h('div', { class: 'es-movel es-vazia' },
+      h('div', { class: 'es-prateleira', style: { '--alto': '190px' } },
+        h('div', { class: 'es-convite' }, h('h2', {}, 'Sua estante está vazia'),
+          h('p', {}, 'Aponte a câmera para o código de barras de um livro, busque pelo título ou cole uma lista.'),
+          h('a', { class: 'botao principal', href: '#adicionar' }, 'Adicionar o primeiro livro'))),
+      h('div', { class: 'es-prateleira', style: { '--alto': '130px' } })));
+  }
+
+  function desenharNada() {
+    palco.className = 'es-palco';
+    palco.replaceChildren(h('div', { class: 'es-nada' }, h('p', {}, 'Nenhum livro com essa busca e esses filtros.'),
+      h('button', { type: 'button', onclick: () => {
+        Object.assign(filtros, { busca: '', status: '', tema: '' });
+        busca.value = ''; porStatus.definir(FILTROS_STATUS, ''); ler(); desenhar(); busca.focus();
+      } }, 'Mostrar todos os livros')));
+  }
+
+  /* ---------- troca de ordem e atualização ---------- */
+
+  const naTela = r => r.bottom > -200 && r.top < innerHeight + 200;
+  function trocarOrdem() {
+    const anima = modo === 'lombadas' && visiveis.length <= 220 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!anima) return desenhar();
+    const antes = new Map(visiveis.map(l => [l.id, lombadas.get(l.id)?.b.getBoundingClientRect()]));
+    desenhar();
+    const movel = palco.firstElementChild;
+    movel.classList.add('es-animando');
+    const voos = [];
+    for (const { id } of visiveis) {
+      const b = lombadas.get(id).b, de = antes.get(id), para = b.getBoundingClientRect();
+      if (!de?.width || !(naTela(de) || naTela(para))) continue;
+      const x = de.left - para.left, y = Math.max(-900, Math.min(900, de.bottom - para.bottom));
+      if (x || y) voos.push(b.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.3, .7, .2, 1)' }).finished);
+    }
+    Promise.allSettled(voos).then(() => movel.classList.remove('es-animando'));
+  }
+
+  /** Redesenha com o mesmo livro no mesmo ponto da tela e o foco onde estava. */
+  function atualizar() {
+    const acha = id => palco.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    let ancora = null;
+    if (scrollY > 0) {
+      // procura por fileira: medir lombada por lombada obrigaria o navegador a desenhar as que estão longe
+      const f = [...palco.querySelectorAll('.es-prateleira, tbody tr, li')].find(x => x.getBoundingClientRect().bottom > 80 && x.querySelector('[data-id]'));
+      const b = f?.querySelector('[data-id]');
+      if (b) ancora = { id: b.dataset.id, baixo: b.getBoundingClientRect().bottom, y: scrollY };
+    }
+    const foco = palco.contains(document.activeElement) && document.activeElement.dataset.id;
+    ler(); desenhar();
+    if (ancora) {
+      scrollTo(0, ancora.y);
+      const r = acha(ancora.id)?.getBoundingClientRect();
+      if (r) scrollBy(0, r.bottom - ancora.baixo);
+    }
+    if (foco) acha(foco)?.focus({ preventScroll: true });
+  }
+
+  /* ---------- resumo, toque e teclado ---------- */
+
+  let apontada = null;
+  function mostrarResumo(b, denovo) {
+    if (!b || (b === apontada && !denovo)) return;
+    apontada?.classList.remove('es-puxada');
+    apontada = b; b.classList.add('es-puxada');
+    const l = todos.find(x => x.id === b.dataset.id);
+    if (!l) return;
+    const m = medida(l);
+    resumo.replaceChildren(h('strong', {}, nomeDoLivro(l)), autoresDe(l) && h('span', {}, autoresDe(l)),
+      h('small', {}, [l.tema, m.texto + (m.estimada ? ' (estimada)' : ''), l.status === 'lendo' && 'em leitura'].filter(Boolean).join(', ')),
+      descreverLocal(l.local, bib.moveis) && h('small', {}, descreverLocal(l.local, bib.moveis)));
+    resumo.hidden = false;
+    const r = b.getBoundingClientRect(), t = resumo.getBoundingClientRect(), folga = 8;
+    const acima = r.top - t.height - 20;
+    resumo.style.left = Math.max(folga, Math.min(document.documentElement.clientWidth - t.width - folga, r.left + r.width / 2 - t.width / 2)) + 'px';
+    resumo.style.top = (acima > folga ? acima : Math.min(innerHeight - t.height - folga, r.bottom + 36)) + 'px';
+  }
+  function esconderResumo() { apontada?.classList.remove('es-puxada'); apontada = null; resumo.hidden = true; }
+
+  function abrir(id) {
+    atual = id;
+    for (const [i, { b }] of lombadas) b.tabIndex = i === id ? 0 : -1;
+    esconderResumo();
+    Promise.resolve(abrirFicha(id)).catch(e => console.error(e));
+  }
+
+  const deLombada = alvo => alvo?.closest?.('.es-lombada');
+  let dedo = null, engolirClique = 0;
+  palco.addEventListener('click', e => {
+    if (performance.now() < engolirClique) return;
+    // na lista, a linha toda abre a ficha, a não ser que a pessoa esteja selecionando texto
+    const b = e.target.closest('[data-id]') || (!getSelection()?.toString() && e.target.closest('tr, li')?.querySelector('[data-id]'));
+    if (b) abrir(b.dataset.id);
+  });
+  palco.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') { const b = deLombada(e.target); b ? mostrarResumo(b) : esconderResumo(); } });
+  palco.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') esconderResumo(); });
+  /* Lombada fina é alvo pequeno para o dedo. Segurar mostra o resumo, correr o dedo de lado passa de
+     livro em livro e soltar abre o que está apontado. O toque simples continua abrindo direto. */
+  palco.addEventListener('pointerdown', e => {
+    const b = e.pointerType !== 'mouse' && e.isPrimary && deLombada(e.target);
+    if (!b) return;
+    dedo = { x: e.clientX, ativo: false, relogio: setTimeout(() => ativar(b), 160) };
+  });
+  const ativar = b => { if (dedo) { dedo.ativo = true; clearTimeout(dedo.relogio); mostrarResumo(b); } };
+  palco.addEventListener('pointermove', e => {
+    if (!dedo || e.pointerType === 'mouse') return;
+    if (!dedo.ativo && Math.abs(e.clientX - dedo.x) < 8) return;
+    const b = deLombada(document.elementFromPoint(e.clientX, e.clientY));
+    if (b) dedo.ativo ? mostrarResumo(b) : ativar(b);
+  });
+  const largar = () => { clearTimeout(dedo?.relogio); dedo = null; };
+  palco.addEventListener('pointerup', () => {
+    const id = dedo?.ativo && apontada?.dataset.id;
+    largar();
+    if (id) { engolirClique = performance.now() + 400; abrir(id); }
+  });
+  palco.addEventListener('pointercancel', () => { largar(); esconderResumo(); });
+  palco.addEventListener('contextmenu', e => { if (dedo) e.preventDefault(); });
+  palco.addEventListener('focusin', e => { const b = deLombada(e.target); if (b?.matches(':focus-visible')) mostrarResumo(b); });
+  palco.addEventListener('focusout', e => { if (deLombada(e.target)) esconderResumo(); });
+  palco.addEventListener('keydown', e => {
+    const b = deLombada(e.target);
+    if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') return esconderResumo();
+    const linhas = fileiras.map(f => f.trechos.flatMap(t => t.livros.map((x, i, v) => ({ id: x.livro.id, x: t.x + v.slice(0, i).reduce((s, y) => s + y.l, 0) + x.l / 2 }))));
+    const n = linhas.findIndex(f => f.some(x => x.id === b.dataset.id)), i = linhas[n]?.findIndex(x => x.id === b.dataset.id);
+    if (n < 0) return;
+    const perto = f => f?.reduce((m, x) => (Math.abs(x.x - linhas[n][i].x) < Math.abs(m.x - linhas[n][i].x) ? x : m));
+    const destino = {
+      ArrowRight: () => linhas[n][i + 1] || linhas[n + 1]?.[0], ArrowLeft: () => linhas[n][i - 1] || linhas[n - 1]?.at(-1),
+      ArrowDown: () => perto(linhas[n + 1]), ArrowUp: () => perto(linhas[n - 1]), Home: () => linhas[n][0], End: () => linhas[n].at(-1),
+    }[e.key];
+    if (!destino) return;
+    e.preventDefault();
+    const d = destino();
+    if (!d) return;
+    b.tabIndex = -1; atual = d.id;
+    const nova = lombadas.get(d.id).b;
+    nova.tabIndex = 0; nova.focus();
+  });
+  // rolar esconde o resumo, menos quando foi a seta do teclado que rolou até o livro
+  const aoRolar = () => { if (apontada) apontada.matches(':focus-visible') ? mostrarResumo(apontada, true) : esconderResumo(); };
+  addEventListener('scroll', aoRolar, { passive: true });
+
+  /* ---------- vida da tela ---------- */
+
+  ler(); desenhar();
+  const observador = new ResizeObserver(() => { if (palco.clientWidth !== larguraDesenhada) atualizar(); });
+  observador.observe(palco);
+  // o rótulo é medido com a fonte da tela: se ela chegar depois, desenha de novo
+  if (document.fonts && !document.fonts.check('650 14px Archivo')) document.fonts.load('650 14px Archivo').then(() => el.isConnected && atualizar());
+  const parar = aoMudar(atualizar);
+  return () => { parar(); observador.disconnect(); clearTimeout(espera); largar(); removeEventListener('scroll', aoRolar); };
+}

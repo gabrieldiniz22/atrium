@@ -1,0 +1,200 @@
+/* Estante e Arrumar. A cor da tela é a dos livros; aqui só há parede, madeira e papel. */
+:root {
+  --es-cru: #d9d0bb; --es-cru-letra: #3d3524; --es-cru-fio: #b9ad92;
+  --es-topo: #a67c59; --es-sobre-madeira: #fffaf4; --es-fio-claro: rgb(255 255 255 / .2); --es-fita: #a3173a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --es-cru: #b5ab95; --es-cru-letra: #262115; --es-cru-fio: #8f856d; --es-topo: #936848; --es-sobre-madeira: #fbeee2; --es-fio-claro: rgb(255 255 255 / .3); --es-fita: #d2315a; }
+}
+
+/* ---------- a frase que ordena ---------- */
+.es-frase { font-size: 22px; font-weight: 480; line-height: 38px; max-width: none; text-wrap: balance; }
+.es-filtro { font-size: 16px; line-height: 38px; color: var(--tinta-2); }
+.es-escolha { position: relative; display: inline-block; font-weight: 680; color: var(--tinta); }
+.es-escolha > span { box-shadow: inset 0 -2px 0 var(--fita); padding: 0 1px 2px; }
+.es-filtro .es-escolha > span { box-shadow: inset 0 -1.5px 0 var(--tinta-2); font-weight: 600; }
+/* o select nativo cobre a palavra: abre o seletor do aparelho e deixa a frase com a largura do texto */
+.es-escolha select { position: absolute; left: -4px; top: 50%; translate: 0 -50%; width: calc(100% + 8px); height: 44px; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.es-escolha:hover > span { background: var(--parede-2); }
+.es-escolha select:focus-visible + span { outline: 3px solid var(--fita); outline-offset: 3px; border-radius: 1px; }
+
+.es-contagem { color: var(--tinta-2); white-space: nowrap; }
+.es-controles { display: grid; gap: 4px; margin-bottom: 18px; }
+.es-busca { display: flex; gap: 8px; margin-top: 8px; }
+.es-busca label { position: relative; flex: 1; min-width: 0; }
+.es-busca label .icone { position: absolute; left: 12px; top: 12px; color: var(--tinta-2); pointer-events: none; }
+.es-busca input { padding-left: 40px; }
+.es-modos { display: flex; }
+.es-modos button { padding: 0; width: 46px; color: var(--tinta-2); }
+.es-modos button:first-child { border-radius: var(--raio) 0 0 var(--raio); }
+.es-modos button:last-child { border-radius: 0 var(--raio) var(--raio) 0; margin-left: -1px; }
+.es-modos button[aria-pressed=true] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+@media (min-width: 860px) {
+  .es-controles { grid-template-columns: minmax(0, 1fr) 400px; align-items: center; gap: 4px 24px; margin-bottom: 26px; }
+  .es-controles > .es-frase:first-child { grid-column: 1 / -1; }
+  .es-busca { margin-top: 0; }
+  .es-frase { font-size: 25px; }
+  .es-filtro { font-size: 16px; }
+}
+
+/* ---------- prateleiras ---------- */
+.es-lombadas { margin-inline: calc(var(--margem) * -1); overflow-x: clip; }
+.es-prateleira {
+  --tabua: 32px;
+  position: relative; height: calc(var(--alto) + 24px + var(--tabua) + 16px);
+  content-visibility: auto; contain-intrinsic-size: auto 280px;
+}
+/* a tábua: o tampo claro, a frente com os rótulos e a sombra que ela deixa na parede */
+.es-prateleira::before {
+  content: ''; position: absolute; inset: calc(var(--alto) + 24px) 0 auto; height: calc(var(--tabua) + 12px);
+  background: linear-gradient(var(--es-topo) 0 4px, var(--madeira) 4px calc(var(--tabua) - 3px), var(--madeira-2) calc(var(--tabua) - 3px) var(--tabua), rgb(var(--sombra) / .2) var(--tabua), rgb(var(--sombra) / 0));
+}
+.es-trecho { position: absolute; top: 24px; height: var(--alto); display: flex; align-items: flex-end; }
+.es-placa, .es-gravado { position: absolute; left: 0; top: calc(100% + 5px); max-width: 100%; font-size: 14px; line-height: 23px; font-stretch: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-placa { padding: 0 9px; font-weight: 650; background: var(--papel); color: var(--tinta); border-radius: 1px; }
+.es-placa small { font-weight: 450; }
+.es-gravado { max-width: none; color: var(--es-sobre-madeira); font-weight: 480; }
+.es-animando .es-prateleira { content-visibility: visible; }
+.es-animando .es-lombada { will-change: transform; }
+
+/* ---------- lombada ---------- */
+.es-lombada {
+  --cor: var(--es-cru); --letra: var(--es-cru-letra);
+  position: relative; flex: none; display: block; min-height: 0; padding: 0; border: 0; border-radius: 1.5px 1.5px 0 0; color: var(--letra);
+  /* o arredondado do dorso: luz perto da borda esquerda, sombra nas duas juntas */
+  background: linear-gradient(90deg, rgb(0 0 0 / .26), rgb(255 255 255 / .16) 16%, rgb(255 255 255 / .05) 42%, rgb(0 0 0 / .05) 70%, rgb(0 0 0 / .3)) var(--cor);
+  box-shadow: inset 0 1px 0 var(--es-fio-claro); transition: transform .14s ease-out; touch-action: pan-y;
+  -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; scroll-margin: 60px 0 calc(var(--nav) + 60px);
+}
+/* sem cor informada: capa de papel cru, com o fio do encadernador nas pontas */
+.es-crua { --cor: var(--es-cru); }
+.es-lombada.es-crua::before { content: ''; position: absolute; inset: 7px 0; border-block: 1.5px solid var(--es-cru-fio); }
+.es-lombada:active { transform: none; }
+.es-lombada.es-puxada { transform: translateY(-9px); z-index: 2; }
+.es-lombada:focus-visible { z-index: 3; outline-offset: 0; }
+.es-texto {
+  position: absolute; inset: 0; padding: 9px 1px; display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px;
+  /* lê de baixo para cima, como na maior parte das lombadas brasileiras */
+  writing-mode: vertical-rl; transform: rotate(180deg); overflow: hidden; line-height: 1.06; text-align: left;
+}
+.es-titulo { font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; }
+.es-linhas { white-space: normal; max-width: 100%; text-wrap: balance; }
+.es-autor { flex: none; font-weight: 460; white-space: nowrap; }
+.es-lendo .es-texto { padding-bottom: 34px; }
+/* a fita marcadora sai do miolo, por cima, e cai sobre o dorso */
+.es-lendo::after {
+  content: ''; position: absolute; top: -13px; left: calc(50% - 4.5px); width: 9px; height: 40px; background: var(--es-fita);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+}
+
+/* ---------- resumo ---------- */
+.es-resumo {
+  position: fixed; z-index: 12; display: grid; gap: 1px; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px;
+  background: var(--tinta); color: var(--papel); border-radius: 3px; pointer-events: none; line-height: 1.3;
+}
+.es-resumo small { color: inherit; opacity: .85; }
+@media (prefers-color-scheme: dark) { .es-resumo { color: #10201c; } }
+
+/* ---------- lista ---------- */
+.es-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.es-amostra { --cor: var(--es-cru); display: inline-block; flex: none; width: 7px; height: 26px; border-radius: 1px 1px 0 0; background: var(--cor); box-shadow: inset 0 0 0 1px rgb(var(--sombra) / .22); }
+.es-abre { min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; justify-content: start; overflow-wrap: anywhere; }
+.es-abre:hover { text-decoration: underline; text-underline-offset: 3px; }
+.es-fraco { color: var(--tinta-2); }
+.es-lista h2 { font-size: 18px; margin: 22px 0 4px; }
+.es-lista h2 small, .es-grupo small { font-weight: 450; font-stretch: 100%; }
+.es-lista ul { list-style: none; margin: 0; padding: 0; }
+.es-lista li { display: flex; gap: 12px; align-items: center; min-height: 60px; padding: 9px 0; border-top: 1px solid var(--linha); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 78px; }
+.es-lista li > div { display: grid; gap: 1px; min-width: 0; }
+.es-lista li .es-amostra { height: 40px; }
+.es-lista table { width: 100%; border-collapse: collapse; }
+.es-lista th, .es-lista td { padding: 8px 14px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linha); }
+.es-lista thead th { font-size: 14px; font-weight: 600; color: var(--tinta-2); }
+.es-lista tbody tr:not(.es-grupo) { cursor: pointer; }
+.es-lista tbody tr:not(.es-grupo):hover { background: var(--parede-2); }
+.es-lista tbody th { font-weight: 400; }
+.es-lista tbody th[scope=row] { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.es-lista .es-grupo th { padding-top: 26px; font-size: 18px; font-weight: 680; font-stretch: 108%; }
+.es-nada { display: grid; gap: 14px; justify-items: start; padding: 28px 0; }
+
+/* ---------- estante vazia ---------- */
+.es-convite { position: absolute; inset: auto var(--margem) calc(16px + var(--tabua) + 18px); display: grid; gap: 10px; justify-items: start; }
+.es-vazia .es-prateleira { content-visibility: visible; }
+
+/* ---------- arrumar ---------- */
+.ar-passo { margin-top: 34px; }
+.tela-arrumar > header + .ar-passo { margin-top: 8px; }
+.ar-area { display: grid; gap: 16px; }
+.ar-moveis { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linha); }
+.ar-moveis li { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+.ar-moveis li > div { flex: 1; min-width: 0; display: grid; }
+.ar-moveis button:disabled { opacity: .3; }
+
+.ar-form { display: grid; gap: 18px; }
+.ar-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; justify-items: start; }
+.ar-form legend { padding: 0; margin-bottom: 8px; font-weight: 680; }
+.ar-atalho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ar-atalho input { width: 64px; text-align: center; }
+.ar-alturas { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 340px; }
+.ar-alturas li { display: grid; grid-template-columns: 1fr 76px auto 44px; align-items: center; gap: 8px; padding: 3px 0; }
+.ar-alturas input { text-align: center; }
+.ar-erro { color: var(--erro); font-weight: 600; }
+.ar-erro:empty { display: none; }
+
+.ar-total { font-size: 20px; font-weight: 560; }
+.ar-avisos { display: grid; border-bottom: 1px solid var(--linha); }
+.ar-avisos:empty { display: none; }
+.ar-aviso { border-top: 1px solid var(--linha); }
+.ar-aviso summary { margin-left: 20px; padding: 11px 0; cursor: pointer; min-height: 44px; list-style-position: outside; }
+.ar-aviso summary::marker { color: var(--tinta-2); }
+.ar-lista, .ar-sequencia { margin: 0 0 14px; padding: 0 0 0 20px; }
+.ar-lista { list-style: none; columns: 300px; column-gap: 32px; }
+.ar-lista li, .ar-sequencia li { break-inside: avoid; padding: 5px 0; }
+.ar-lista small, .ar-sequencia small { display: block; }
+.ar-guardar { display: grid; gap: 12px; }
+
+/* o móvel em escala: --u é quanto mede 1 cm na tela */
+.ar-desenhos { display: grid; gap: 32px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; margin-top: 8px; }
+.ar-movel { margin: 0; container-type: inline-size; min-width: 0; }
+.ar-movel figcaption { margin-bottom: 10px; }
+.ar-corpo {
+  --u: min(calc((100cqw - 16px) / var(--largura)), max(6px, min(14px, calc(260px / var(--largura)))));
+  width: calc(var(--u) * var(--largura) + 16px); border: solid var(--madeira-2); border-width: 8px 8px 0; background: var(--parede-2);
+}
+.ar-prateleira > summary { display: block; cursor: pointer; }
+.ar-prateleira > summary::-webkit-details-marker { display: none; }
+.ar-prateleira > summary:focus-visible { outline-offset: -3px; position: relative; z-index: 1; }
+.ar-vao { display: flex; align-items: flex-end; height: calc(var(--altura) * var(--u)); position: relative; overflow: hidden; }
+.ar-vao i, .ar-dorso i { --cor: var(--es-cru); flex: none; background: linear-gradient(90deg, rgb(0 0 0 / .22), rgb(255 255 255 / .14) 30%, rgb(0 0 0 / .24)) var(--cor); }
+.ar-vao i { width: calc(var(--l) * var(--u)); height: calc(var(--a) * var(--u)); }
+/* a parte que fica livre para livros novos */
+.ar-vao b { position: absolute; inset: 0 0 0 auto; width: calc(var(--l) * var(--u)); border-left: 1.5px dashed var(--tinta-2); opacity: .55; }
+.ar-tabua { display: flex; justify-content: space-between; gap: 10px; min-height: 30px; padding: 5px 9px; font-size: 14px; line-height: 20px; color: var(--es-sobre-madeira); background: linear-gradient(var(--es-topo) 0 3px, var(--madeira) 3px); }
+.ar-tabua span:first-child { font-weight: 620; white-space: nowrap; }
+.ar-tabua .numero { text-align: right; }
+summary .ar-tabua span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+summary:hover .ar-tabua span:first-child, details[open] > summary .ar-tabua span:first-child { text-decoration-thickness: 2px; }
+.ar-sequencia { margin: 0; padding: 10px 12px 14px 44px; background: var(--papel); columns: 210px; column-gap: 44px; }
+.ar-sequencia li::marker { color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+
+/* em pé, na frente da estante */
+dialog.ar-execucao { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+.ar-execucao h2 { font-size: 24px; outline: 0; }
+.ar-execucao .folha-corpo { flex: 1; padding-bottom: 0; }
+.ar-execucao-corpo { display: flex; flex-direction: column; min-height: 100%; font-size: 18px; }
+.ar-colocar { list-style: none; margin: 14px 0 0; padding: 0; flex: 1; }
+.ar-colocar label { display: grid; grid-template-columns: 34px 30px 32px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 84px; padding: 8px 0; border-top: 1px solid var(--linha); cursor: pointer; }
+.ar-colocar input { width: 32px; height: 32px; }
+.ar-ordem { font-size: 20px; color: var(--tinta-2); text-align: right; }
+.ar-dorso { display: flex; align-items: flex-end; justify-content: center; height: 64px; }
+.ar-dorso i { box-shadow: 0 0 0 .5px var(--linha); }
+.ar-nome { display: grid; line-height: 1.25; }
+.ar-nome strong { font-size: 22px; font-weight: 660; font-stretch: 92%; }
+.ar-colocar label:has(:checked) .ar-nome strong { font-weight: 440; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ar-colocar label:has(:checked) > :not(input) { color: var(--tinta-2); }
+.ar-colocar label:has(:focus-visible) { outline: 3px solid var(--fita); }
+.ar-colocar label:has(:focus-visible) input { outline: 0; }
+.ar-rodape { position: sticky; bottom: 0; display: grid; gap: 10px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linha); }
+.ar-rodape .acoes button { min-height: 56px; font-size: 18px; }
+.ar-rodape .acoes button:last-child { flex: 1; }
+@media (min-width: 860px) { dialog.ar-execucao { height: 92dvh; max-height: 92dvh; border-radius: 10px; } }

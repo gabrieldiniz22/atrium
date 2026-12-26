@@ -5,6 +5,7 @@ import { semAcento } from '../modelo.js';
 import * as S from '../sincronizar.js';
 import { exportarCSV, exportarTrilhasCSV, exportarJSON, importarJSON } from '../copia.js';
 import { matrizQR } from '../qr.js';
+import { LUZES, luzEscolhida, escolherLuz } from '../luz.js';
 import { podeInstalar, instalado, instalar, aoMudarOferta, ehIPhone } from '../instalar.js';
 
 const quantos = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
@@ -15,7 +16,7 @@ export function montar(el) {
   const codigo = /[?&]conectar=([^&]*)/.exec(location.hash)?.[1];
   if (codigo != null) history.replaceState(null, '', location.pathname + location.search + '#ajustes');
 
-  const partes = [parteSincronizacao(), parteNome(), parteLista(TEMAS), parteEpocas(), parteCopia(), parteInstalar(), parteSobre()];
+  const partes = [parteSincronizacao(), parteNome(), parteLuz(), parteLista(TEMAS), parteEpocas(), parteCopia(), parteInstalar(), parteSobre()];
   el.append(h('header', {}, h('h1', {}, 'Ajustes')), h('div', { class: 'aj-secoes' }, partes.map(p => p.el)));
   const parar = [
     D.aoMudar(() => partes.forEach(p => p.aoMudar?.())),
@@ -37,6 +38,15 @@ const botao = (texto, onclick, props = {}) => h('button', { type: 'button', oncl
 
 /** Formulário que chama `fn` sem recarregar a página. */
 const formulario = (fn, props, ...filhos) => h('form', { ...props, novalidate: true, onsubmit: e => { e.preventDefault(); fn(); } }, filhos);
+
+/* ---------- luz ---------- */
+
+function parteLuz() {
+  const botoes = Object.entries(LUZES).map(([v, n]) => botao(n, async () => { await escolherLuz(v); pintar(); }, { class: 'fi-opcao', 'data-v': v }));
+  const pintar = () => botoes.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === luzEscolhida())));
+  pintar();
+  return { el: secao('Luz', 'A sala usa sempre a hora do dia. Aqui você escolhe a cor das outras telas.', h('div', { class: 'aj-luzes', role: 'group', 'aria-label': 'Luz das telas' }, botoes)) };
+}
 
 /* ---------- sincronização ---------- */
 
@@ -399,5 +409,5 @@ function parteSobre() {
   const fora = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }, texto);
   return { el: secao('Sobre', null,
     h('p', {}, 'Os dados dos livros vêm da ', fora('https://brasilapi.com.br', 'BrasilAPI'), ', do ', fora('https://books.google.com', 'Google Books'), ' e da ', fora('https://openlibrary.org', 'Open Library'), '.'),
-    h('p', {}, 'Letra Archivo, licença ', fora('fontes/archivo-LICENSE.txt', 'OFL'), '. Leitor html5-qrcode, licença ', fora('vendor/html5-qrcode-LICENSE.txt', 'Apache 2.0'), '.')) };
+    h('p', {}, 'Letras Junicode, de Peter S. Baker, e Ysabeau, de Christian Thalmann, licença OFL (', fora('fontes/junicode-OFL.txt', 'Junicode'), ', ', fora('fontes/ysabeau-OFL.txt', 'Ysabeau'), '). Sala em três dimensões com three.js, licença ', fora('vendor/three-LICENSE.txt', 'MIT'), '. Leitor html5-qrcode, licença ', fora('vendor/html5-qrcode-LICENSE.txt', 'Apache 2.0'), '.')) };
 }

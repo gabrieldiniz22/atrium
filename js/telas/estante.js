@@ -4,8 +4,10 @@ import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
 import { descreverLocal } from '../arrumar.js';
 import { dizerLugar } from '../trilhas.js';
-import { h, icone } from '../ui.js';
+import { h, icone, aviso } from '../ui.js';
 import { abrirFicha } from './ficha.js';
+import { criarSala, prepararSala } from './atrio.js';
+import { TEMAS_INICIAIS } from '../modelo.js';
 
 /* ---------- texto usado aqui e na tela de arrumar ---------- */
 
@@ -70,15 +72,15 @@ function sobrenome(nome) {
   return p.slice(SUFIXO.test(semAcento(p.at(-1))) && p.length > 2 ? -2 : -1).join(' ');
 }
 
-// largura média de uma letra da Archivo, em relação ao corpo, nas duas larguras usadas
-const LETRA = { 62: 0.40, 75: 0.45 };
+// largura média de uma letra da Junicode, em relação ao corpo, na largura mais estreita
+const LETRA = { 62: 0.36, 75: 0.41 };
 /** Escolhe corpo, número de linhas e o quanto do autor cabe, para o espaço de uma lombada. */
 function compor(titulo, autor, grossura, comprimento) {
   if (grossura < 12) return null;
   let melhor = null;
   for (const nome of [autor, sobrenome(autor), '']) {
     for (const linhas of [1, 2, 3]) {
-      const teto = Math.min(24, (grossura - 1 - linhas * 1.5) / (linhas * 1.06 + 0.08));
+      const teto = Math.min(27, (grossura - 1 - linhas * 1.5) / (linhas * 1.06 + 0.08));
       if (teto < 9) break;
       const corpoAutor = Math.max(9, Math.min(13, teto * 0.8));
       const resta = comprimento - (nome ? nome.length * corpoAutor * LETRA[62] + 12 : 0);
@@ -102,7 +104,7 @@ export function preencherLombada(b, livro, l, a) {
   b.className = 'es-lombada' + (livro.cor ? '' : ' es-crua') + (lendo ? ' es-lendo' : '');
   b.style.cssText = `width:${l}px;height:${a}px` + (livro.cor ? `;--cor:${livro.cor};--letra:${tintaSobre(livro.cor)}` : '');
   const t = compor(titulo, autor, l, a - 18 - (lendo ? 24 : 0));
-  b.replaceChildren(...(t ? [h('span', { class: 'es-texto', 'aria-hidden': 'true', style: { fontStretch: t.folgado ? '75%' : '62%' } },
+  b.replaceChildren(...(t ? [h('span', { class: 'es-texto', 'aria-hidden': 'true', style: { fontStretch: t.folgado ? '88%' : '75%' } },
     h('span', { class: 'es-titulo' + (t.linhas > 1 ? ' es-linhas' : ''), style: { fontSize: t.corpo + 'px' } }, titulo),
     t.nome && h('span', { class: 'es-autor', style: { fontSize: t.corpoAutor + 'px' } }, t.nome))] : []));
 }
@@ -165,10 +167,12 @@ function filtrar(todos, { busca, status, tema }) {
 
 // a busca e os filtros duram enquanto o app está aberto; a ordem e o modo ficam guardados
 const filtros = { busca: '', status: '', tema: '' };
+let exemplo = null;   // {livros, trilhas} enquanto a pessoa olha a biblioteca de exemplo; nada dela é guardado
 
 export function montar(el) {
   let ordem = preferencia('estante.ordem', ORDEM_INICIAL);
-  let modo = preferencia('estante.modo', 'lombadas');
+  let modo = preferencia('estante.ver', 'atrio');   // 'atrio', 'lombadas' ou 'lista'
+  let sala = null, abrindo = false;
   const passosDe = new Map(); // id do livro para os passos dele nas trilhas abertas
   let bib = biblioteca(), todos = [], visiveis = [], fileiras = [], atual = null, larguraDesenhada = 0;
   const lombadas = new Map(); // id do livro para {b, marca}: a mesma lombada é reaproveitada a cada desenho
@@ -187,12 +191,14 @@ export function montar(el) {
   let espera = 0;
   const botaoModo = (id, nome, ic) => h('button', {
     type: 'button', 'data-modo': id, 'aria-label': nome, title: nome,
-    onclick: () => { if (modo === id) return; modo = id; salvarPreferencia('estante.modo', modo); desenhar(); },
+    onclick: () => { if (modo === id) return; modo = id; salvarPreferencia('estante.ver', modo); desenhar(); },
   }, icone(ic));
-  const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('lombadas', 'Ver as lombadas', 'estante'), botaoModo('lista', 'Ver em lista', 'lista'));
+  const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('atrio', 'Ver a sala', 'sala'), botaoModo('lombadas', 'Ver só as lombadas', 'lombadas'), botaoModo('lista', 'Ver em lista', 'lista'));
+  const botaoSala = modos.firstChild;
   const emVarias = h('small', { class: 'es-nota', hidden: true }, 'Livro que está em duas trilhas aparece na mais antiga das abertas.');
-  const controles = h('div', { class: 'es-controles' },
-    frase, emVarias, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
+  const lupa = h('button', { type: 'button', class: 'so-icone es-lupa', 'aria-label': 'Buscar, filtrar e mudar o modo de ver', 'aria-expanded': 'false', onclick: () => { const a = controles.classList.toggle('aberta'); lupa.setAttribute('aria-expanded', String(a)); if (a) busca.focus({ preventScroll: true }); } }, icone('busca'));
+  const controles = h('div', { class: 'es-controles' + (Object.values(filtros).some(Boolean) ? ' aberta' : '') },
+    frase, lupa, emVarias, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
     h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
   const palco = h('div', { class: 'es-palco' });
   const resumo = h('div', { class: 'es-resumo', 'aria-hidden': 'true', hidden: true });
@@ -201,7 +207,8 @@ export function montar(el) {
   /* ---------- desenho ---------- */
 
   function ler() {
-    todos = livros(); bib = { ...biblioteca(), trilhas: trilhas() };
+    if (exemplo && livros().length) exemplo = null;   // chegou livro de verdade: o exemplo sai de cena
+    todos = exemplo ? exemplo.livros : livros(); bib = { ...biblioteca(), trilhas: exemplo ? exemplo.trilhas : trilhas() };
     passosDe.clear();
     for (const t of bib.trilhas) if (!t.encerradaEm) t.passos.forEach(p => { if (p.livroId) passosDe.set(p.livroId, [...(passosDe.get(p.livroId) || []), { trilha: t.id, texto: `${t.nome}, ${dizerLugar(t, p.id)}` }]); });
     const usados = new Map(todos.filter(l => l.tema).map(l => [semAcento(l.tema), l.tema]));
@@ -215,23 +222,45 @@ export function montar(el) {
 
   function desenhar() {
     esconderResumo();
-    const vazia = !todos.length;
-    controles.hidden = vazia;
+    const vazia = !todos.length, emSala = modo === 'atrio';
+    el.classList.toggle('com-atrio', emSala);
+    if (!emSala && sala) { sala.parar(); sala = null; }
+    controles.hidden = vazia; lupa.hidden = !emSala;
     visiveis = filtrar(todos, filtros);
     contagem.textContent = vazia ? '' : visiveis.length === todos.length ? quantos(todos.length, 'livro', 'livros') : `${numero(visiveis.length)} de ${quantos(todos.length, 'livro', 'livros')}`;
     for (const b of modos.children) b.setAttribute('aria-pressed', b.dataset.modo === modo);
-    if (vazia) desenharVazia();
+    if (emSala) desenharSala();
+    else if (vazia) desenharVazia();
     else if (!visiveis.length) desenharNada();
     else (modo === 'lista' ? desenharLista : desenharLombadas)(agrupar(visiveis, ordem, bib));
     emVarias.hidden = vazia || ordem[0] !== 'trilha' || ![...passosDe.values()].some(ps => new Set(ps.map(p => p.trilha)).size > 1);
     larguraDesenhada = palco.clientWidth;
   }
 
+  /** A sala em três dimensões. Sem placa de vídeo que dê conta, a estante volta às lombadas. */
+  function desenharSala() {
+    if (sala) {
+      sala.semResultado(!visiveis.length && todos.length > 0);
+      if (visiveis.length || !todos.length) sala.mostrar(agrupar(visiveis, ordem, bib), todos);
+      return;
+    }
+    if (abrindo) return;
+    abrindo = true; palco.className = 'es-palco'; palco.replaceChildren(h('p', { class: 'at-abrindo', role: 'status' }, 'Abrindo o átrio'));
+    const desistir = () => { sala = null; modo = 'lombadas'; botaoSala.hidden = true; if (el.isConnected) desenhar(); };
+    prepararSala().then(ok => {
+      abrindo = false;
+      if (!el.isConnected || modo !== 'atrio') return;
+      if (!ok) return desistir();
+      sala = criarSala({ aoFicha: abrirFicha, aoTrocarJeito: () => desenhar(), aoPerder: desistir, aoLimpar: limparFiltros, aoExemplo: mostrarExemplo, doExemplo: () => exemplo });
+      palco.replaceChildren(sala.el); desenhar();
+    }).catch(e => { console.error(e); abrindo = false; desistir(); });
+  }
+
   function desenharLombadas(grupos) {
     // os livros começam na mesma margem do texto; a tábua vai de ponta a ponta
     palco.className = 'es-palco es-lombadas';
     const largura = palco.clientWidth, lado = parseFloat(getComputedStyle(el).paddingLeft), escala = largura < 600 ? 9.6 : 10.6;
-    const medir = t => Math.ceil(larguraDoTexto(t, '650 14px Archivo, sans-serif'));
+    const medir = t => Math.ceil(larguraDoTexto(t, '400 17px Junicode, serif'));
     fileiras = distribuir(grupos, largura - lado * 2, escala, g => medir(`${g.rotulo} ${numero(g.livros.length)}`) + 24);
     palco.replaceChildren(h('div', { class: 'es-movel', role: 'group', 'aria-label': 'Livros na estante. Use as setas para andar entre eles.' },
       fileiras.map(f => h('div', { class: 'es-prateleira', style: { '--alto': f.alto + 'px' } },
@@ -293,13 +322,21 @@ export function montar(el) {
       h('div', { class: 'es-prateleira', style: { '--alto': '130px' } })));
   }
 
+  /** Enche ou esvazia a sala com os livros de exemplo. */
+  async function mostrarExemplo(sim) {
+    exemplo = sim ? (await import('../exemplo.js')).bibliotecaDeExemplo(TEMAS_INICIAIS) : null;
+    if (el.isConnected) { ler(); desenhar(); }
+  }
+
+  function limparFiltros() {
+    Object.assign(filtros, { busca: '', status: '', tema: '' });
+    busca.value = ''; porStatus.definir(FILTROS_STATUS, ''); ler(); desenhar(); busca.focus({ preventScroll: true });
+  }
+
   function desenharNada() {
     palco.className = 'es-palco';
     palco.replaceChildren(h('div', { class: 'es-nada' }, h('p', {}, 'Nenhum livro com essa busca e esses filtros.'),
-      h('button', { type: 'button', onclick: () => {
-        Object.assign(filtros, { busca: '', status: '', tema: '' });
-        busca.value = ''; porStatus.definir(FILTROS_STATUS, ''); ler(); desenhar(); busca.focus();
-      } }, 'Mostrar todos os livros')));
+      h('button', { type: 'button', onclick: limparFiltros }, 'Mostrar todos os livros')));
   }
 
   /* ---------- troca de ordem e atualização ---------- */
@@ -324,6 +361,7 @@ export function montar(el) {
 
   /** Redesenha com o mesmo livro no mesmo ponto da tela e o foco onde estava. */
   function atualizar() {
+    if (modo === 'atrio') { ler(); desenhar(); return; }
     const acha = id => palco.querySelector(`[data-id="${CSS.escape(id)}"]`);
     let ancora = null;
     if (scrollY > 0) {
@@ -368,6 +406,7 @@ export function montar(el) {
     atual = id;
     for (const [i, { b }] of lombadas) b.tabIndex = i === id ? 0 : -1;
     esconderResumo();
+    if (exemplo) { aviso('É um livro de exemplo. Na sala dá para pegar, girar e abrir.'); return; }
     Promise.resolve(abrirFicha(id)).catch(e => console.error(e));
   }
 
@@ -435,7 +474,7 @@ export function montar(el) {
   const observador = new ResizeObserver(() => { if (palco.clientWidth !== larguraDesenhada) atualizar(); });
   observador.observe(palco);
   // o rótulo é medido com a fonte da tela: se ela chegar depois, desenha de novo
-  if (document.fonts && !document.fonts.check('650 14px Archivo')) document.fonts.load('650 14px Archivo').then(() => el.isConnected && atualizar());
+  if (document.fonts && !document.fonts.check('400 17px Junicode')) document.fonts.load('400 17px Junicode').then(() => el.isConnected && atualizar());
   const parar = aoMudar(atualizar);
-  return () => { parar(); observador.disconnect(); clearTimeout(espera); largar(); removeEventListener('scroll', aoRolar); };
+  return () => { sala?.parar(); sala = null; parar(); observador.disconnect(); clearTimeout(espera); largar(); removeEventListener('scroll', aoRolar); };
 }

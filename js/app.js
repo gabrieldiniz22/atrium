@@ -1,6 +1,7 @@
 // Abre os dados e troca de tela pelo endereço (#estante, #trilhas, #adicionar, #arrumar, #ajustes).
 import { abrir } from './dados.js';
 import { h, icone } from './ui.js';
+import { iniciarLuz } from './luz.js';
 
 const TELAS = {
   estante: { nome: 'Estante', carregar: () => import('./telas/estante.js') },
@@ -12,9 +13,12 @@ const TELAS = {
 
 const palco = document.getElementById('palco');
 const nav = document.getElementById('navegacao');
-nav.append(...Object.entries(TELAS).map(([id, t]) => h('a', { href: '#' + id, 'data-tela': id }, icone(id), h('span', {}, t.nome))));
+nav.append(h('span', { class: 'marca', 'aria-hidden': 'true' }, 'Atrium'), ...Object.entries(TELAS).map(([id, t]) => h('a', { href: '#' + id, 'data-tela': id }, icone(id), h('span', {}, t.nome))));
 
+// as capas são desenhadas em tela: a letra precisa estar pronta antes
+for (const f of ['400 20px', '500 20px']) document.fonts?.load(f + ' Junicode').catch(() => {});
 const { persistente } = await abrir();
+iniciarLuz();
 let desmontar = null, pedido = 0;
 async function ir() {
   const id = location.hash.slice(1).split('?')[0];
@@ -31,7 +35,7 @@ async function ir() {
   desmontar?.();
   // folha aberta pela tela anterior não fica por cima da nova
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  for (const a of nav.children) a.dataset.tela === tela ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  for (const a of nav.querySelectorAll('a')) a.dataset.tela === tela ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = TELAS[tela].nome + ' | Atrium';
   const el = h('div', { class: 'tela tela-' + tela });
   palco.replaceChildren(el);

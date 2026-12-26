@@ -300,6 +300,17 @@ test('lista cadastrada: tema da seção, tema novo e livro que já existe', asyn
   assert.deepEqual(D.biblioteca().temas, [...TEMAS_INICIAIS, 'Vinhos']);
 });
 
+test('regra 22: lista com trilha vira passos, inclusive com livro que já existia; repetir não duplica e desfazer tira', async () => {
+  await D.abrir(D.bancoEmMemoria());
+  await D.salvarLivro({ titulo: 'Fédon', autores: ['Platão'] });
+  const lidos = lerLista('Título;Autor;Trilha;Ordem na trilha\nRepública;Platão;Alma;2\nFédon;Platão;Alma;1\nConfissões;Santo Agostinho;;').livros;
+  const por = async () => { const { novos, repetidos } = A.conferirLista(lidos, D.livros()); return A.porNasTrilhas(novos, novos.length ? await A.cadastrarLista(novos, {}) : [], repetidos); };
+  const r = await por();
+  assert.equal(r.passos, 2); assert.deepEqual(D.trilhas().map(t => [t.nome, t.passos.map(p => p.titulo)]), [['Alma', ['Fédon', 'República']]]);
+  assert.equal((await por()).passos, 0);
+  await r.desfazer(); assert.equal(D.trilhas().length, 0); assert.equal(D.livros().length, 3);
+});
+
 /* ---------- cor.js ---------- */
 
 const pintar = (...partes) => new Uint8ClampedArray(partes.flatMap(([n, r, g, b, a = 255]) => Array(n).fill([r, g, b, a]).flat()));

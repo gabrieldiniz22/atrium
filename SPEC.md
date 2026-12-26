@@ -10,10 +10,11 @@ Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o dono do p
 4. Ordenar por conteúdo, tamanho e cor, e também por trilha de leitura, status, frequência de uso, época do autor, autor, título e data de cadastro. Sempre com um critério principal e um segundo critério dentro dele.
 5. Informar os móveis que tem (largura e altura das prateleiras) e receber o plano de arrumação: qual livro vai em qual prateleira, em que ordem.
 6. Ter os mesmos dados no celular e no computador.
+7. Montar trilhas de leitura com os seus livros, seguir passo a passo e olhar para trás no fim.
 
 ## Fora desta versão
 
-Leitura de lombadas por foto com IA, contas com login, empréstimos, resenhas, loja de aplicativos.
+Leitura de lombadas por foto com IA, contas com login, empréstimos, resenhas, loja de aplicativos. Na trilha: ponto, medalha, sequência de dias, meta, prazo, porcentagem, ranking, cadeado, notificação e mascote.
 
 ## Decisões
 
@@ -47,7 +48,6 @@ Livro (`js/modelo.js`, função `novoLivro`):
 | capa | endereço https ou '' | |
 | tema | texto | um dos temas da biblioteca, ou '' |
 | assuntos | lista de textos | como veio da base |
-| trilha, trilhaOrdem | texto, número ou null | |
 | status | '', 'quero', 'lendo', 'lido' | |
 | uso | 0 a 3 | 0 não informado, 1 raro, 2 às vezes, 3 sempre |
 | local | null ou {movelId, prateleira, posicao} | prateleira e posição começam em 0; prateleira 0 é a de cima |
@@ -56,7 +56,15 @@ Livro (`js/modelo.js`, função `novoLivro`):
 | criadoEm, alteradoEm | número (ms) | |
 | apagado | booleano | apagar marca, não remove, para a sincronização saber |
 
-Biblioteca: `{id, nome, temas:[texto], trilhas:[texto], moveis:[{id, nome, largura, prateleiras:[{altura}]}], epocas:{[autor]: ano}, alteradoEm}`. A ordem de `temas` é a ordem na estante. Ano negativo é antes de Cristo.
+Biblioteca: `{id, nome, temas:[texto], moveis:[{id, nome, largura, prateleiras:[{altura}]}], epocas:{[autor]: ano}, alteradoEm}`. A ordem de `temas` é a ordem na estante. Ano negativo é antes de Cristo.
+
+Trilha: `{id, tipo:'trilha', nome, pergunta, trechos:[{id, nome}], passos:[passo], resposta, encerradaEm, criadoEm, alteradoEm, apagado}`. Mora na mesma caixa dos livros, marcada com `tipo`, e por isso sincroniza pelo mesmo caminho.
+
+Passo: `{id, livroId, titulo, autor, enunciado, pedido, parte, para, trecho, estado, inicio, fim, antes, nota}`. `estado` é '', 'lendo', 'lido', 'parte' ou 'deixado'. Com `livroId` é livro da estante; só com `titulo` é livro que a pessoa ainda não tem; sem os dois é passo em aberto. `titulo` e `autor` são a cópia que fica se o livro sair da estante. `antes` é o status que o livro tinha, para devolver ao parar. Datas são texto do dia local, 'AAAA-MM-DD'.
+
+## A pilha
+
+Livro à espera fica de pé, o próximo encosta no vizinho, livro que passou deita na pilha, e o que está em leitura fica por cima com a fita. Tudo nas medidas e cores reais. É o único elemento lúdico, e basta: a graça vem dos livros da pessoa. O que sustenta cada escolha está em `docs/trilha.md`.
 
 ## Contratos entre os módulos
 
@@ -82,6 +90,12 @@ Ordenação e estante:
 - `js/arrumar.js`: `planejar(livrosOrdenados, moveis, {folga})` devolve `{prateleiras:[{movelId, movelNome, indice, altura, largura, ocupado, livros:[id]}], semLugar:[{id, motivo}], deslocados:[id]}`.
 - `js/telas/estante.js`, `js/telas/arrumar.js`.
 
+Trilhas:
+
+- `js/trilhas.js`: o modelo e a conta da cena, sem tela. `js/vitrine.js`: o que mostrar a quem monta.
+- `js/dados.js`: `trilhas`, `trilha`, `mudarTrilha(id, fn)`. Toda mudança parte da trilha como está agora, em uma gravação só com o status do livro.
+- `js/telas/trilhas.js` (todas, uma, olhar para trás), `js/telas/passo.js` (as folhas), `js/telas/tabua.js` (a cena).
+
 Sincronização:
 
 - `servidor/Codigo.gs` e `servidor/LEIA-ME.md` (instalação passo a passo).
@@ -101,9 +115,20 @@ Sincronização:
 8. Conteúdo com tamanho dentro: os temas ficam na ordem da biblioteca e, em cada um, os livros vão do mais alto para o mais baixo.
 9. Cor segue a ordem do arco-íris, com pretos, cinzas e brancos depois.
 10. No plano de arrumação, a soma das espessuras de uma prateleira nunca passa da largura útil (largura menos a folga), e livro mais alto que a prateleira nunca é posto nela. Todo livro aparece em exatamente um lugar: numa prateleira ou em `semLugar`.
-11. O mesmo livro, ou a lista de temas, trilhas e móveis, mudado em dois aparelhos: junta campo a campo a partir da última versão em comum. No mesmo campo, vale a mudança mais nova. Livro apagado em um aparelho some no outro.
+11. O mesmo livro, ou a lista de temas e móveis, mudado em dois aparelhos: junta campo a campo a partir da última versão em comum. No mesmo campo, vale a mudança mais nova. Livro apagado em um aparelho some no outro.
 12. Falha de rede na sincronização não perde nada: o que não foi confirmado continua pendente.
 13. Texto vindo de base externa ou de lista importada nunca vira HTML, e na planilha nunca vira fórmula.
+14. Passo tem vida própria. Livro apagado da estante continua como passo, com o nome guardado, a nota e as datas. Restaurar o livro religa o passo.
+15. O mesmo livro pode estar em vários passos e trilhas. Na estante ordenada por trilha e no plano de arrumação ele aparece uma vez, na trilha aberta mais antiga.
+16. A mesma trilha mudada em dois aparelhos se junta passo a passo e campo a campo. Passo posto no meio fica depois do mesmo vizinho. Passo mexido em um aparelho e tirado no outro fica; passo intocado e tirado sai.
+17. Começar um passo põe o livro em leitura. Terminar o livro inteiro o marca como lido. Terminar só uma parte, parar ou deixar devolve o status anterior, a não ser que a pessoa o tenha mudado na ficha ou que outro passo ainda o leia. Mudar o status na ficha nunca muda o passo.
+18. Só o nome da trilha é obrigatório. Qualquer passo pode começar, em qualquer ordem, sem aviso. Tirar, trocar, parar, terminar e apagar podem ser desfeitos.
+19. Na cena, cada passo aparece exatamente uma vez, nenhum livro muda de tamanho quando um passo avança, nenhum de pé passa da borda ou cobre outro, e a pilha soma as espessuras.
+20. Nas telas de trilha não aparece porcentagem, total de livros lidos ou páginas, contagem de dias, prazo nem elogio.
+21. A situação de cada passo está escrita em texto, e toda mudança de ordem se faz por botão.
+22. Lista colada com coluna trilha vira passos na ordem da coluna de ordem, inclusive com livros que já estavam na estante. Repetir a mesma lista não duplica passo.
+23. Cópia em JSON leva e traz as trilhas. Livro da cópia que não entra por ISBN repetido tem seus passos ligados ao livro daqui. Cópia antiga, com a trilha no livro, vira trilha com passos.
+24. Trilha nunca conta como livro: não aparece na estante, na busca, na contagem, no plano nem no CSV de livros.
 
 ## Texto e visual
 

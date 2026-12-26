@@ -18,6 +18,7 @@ export function h(tag, props = {}, ...filhos) {
 
 const TRACOS = {
   estante: 'M3 20h18M5 20V5h3v15M10 20V8h3v12M15.2 20 13.6 7l2.9-.4L18.2 20',
+  trilhas: 'M3 20h18M3.5 16.3h9.5V20M4.6 12.6h7.8v3.7M17 20V5.5h3.2V20',
   adicionar: 'M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10.3 8v8M13.7 8v8M17 8v8',
   arrumar: 'M4 3v18M20 3v18M4 9h16M4 16h16M7 9V5M10 9V4M7 16v-4M10 16v-5M13 16v-3',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4',

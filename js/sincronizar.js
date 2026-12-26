@@ -120,6 +120,8 @@ export function aoMudarSituacao(fn) { ouvintes.add(fn); return () => ouvintes.de
 function avisar() { if (!ouvintes.size) return; const s = situacao(); for (const f of [...ouvintes]) { try { f(s); } catch (e) { console.error(e); } } }
 
 function textoDosRecusados() {
+  const trilha = recusados.map(r => D.trilha(r.id)).find(Boolean);
+  if (trilha) return `A trilha "${trilha.nome}" tem texto demais para a planilha e ficou só neste aparelho. Encurte as notas dela.`;
   const nomes = recusados.map(r => D.livro(r.id)?.titulo || 'livro sem título');
   if (recusados.some(r => r.id === D.biblioteca().id)) return 'A lista de temas, móveis e autores ficou grande demais para a planilha. Apague o que não usa.';
   return nomes.length === 1
@@ -254,7 +256,7 @@ async function compararTudo(falar, anotar) {
   await anotar({ desde });
 
   // apagado aqui e vivo lá: o apagamento aconteceu com outra planilha ligada
-  const vivos = new Map(D.livros().map(l => [l.id, l])), esperando = new Set(D.pendentes().livros.map(l => l.id));
+  const vivos = new Map(D.registros().map(l => [l.id, l])), esperando = new Set(D.pendentes().livros.map(l => l.id));
   for (const l of la.values()) if (!l.apagado && !vivos.has(l.id) && !esperando.has(l.id)) await D.apagarLivro(l.id);
 
   const livros = [...vivos.values()].filter(l => !(la.get(l.id)?.alteradoEm >= l.alteradoEm));

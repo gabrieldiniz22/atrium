@@ -68,7 +68,7 @@ test('regras 11 e 12: mescla pela alteração mais nova e só confirma o que nã
 test('segundo aparelho adota a biblioteca do servidor', async () => {
   await D.abrir(D.bancoEmMemoria());
   await D.salvarLivro({ titulo: 'Meu' });
-  await D.mesclar({ biblioteca: { id: 'servidor', nome: 'A do primeiro', temas: ['A'], trilhas: [], moveis: [], epocas: {}, alteradoEm: 50 } });
+  await D.mesclar({ biblioteca: { id: 'servidor', nome: 'A do primeiro', temas: ['A'], moveis: [], epocas: {}, alteradoEm: 50 } });
   assert.equal(D.biblioteca().nome, 'A do primeiro');
   assert.equal(D.livros()[0].bibliotecaId, 'servidor');
   assert.equal(D.pendentes().livros.length, 1);
@@ -94,8 +94,8 @@ test('campos do mesmo livro salvos ao mesmo tempo não se apagam', async () => {
   banco.gravar = async (...a) => { await new Promise(r => setTimeout(r, 5)); return gravar(...a); };
   await D.abrir(banco);
   const l = await D.salvarLivro({ titulo: 'x' });
-  await Promise.all([D.salvarLivro({ id: l.id, titulo: 'Metanoia' }), D.salvarLivro({ id: l.id, paginas: 120 }), D.salvarBiblioteca({ nome: 'A' }), D.salvarBiblioteca({ trilhas: ['T'] })]);
-  assert.deepEqual([D.livro(l.id).titulo, D.livro(l.id).paginas, D.biblioteca().nome, D.biblioteca().trilhas], ['Metanoia', 120, 'A', ['T']]);
+  await Promise.all([D.salvarLivro({ id: l.id, titulo: 'Metanoia' }), D.salvarLivro({ id: l.id, paginas: 120 }), D.salvarBiblioteca({ nome: 'A' }), D.salvarBiblioteca({ temas: ['T'] })]);
+  assert.deepEqual([D.livro(l.id).titulo, D.livro(l.id).paginas, D.biblioteca().nome, D.biblioteca().temas], ['Metanoia', 120, 'A', ['T']]);
 });
 
 test('gravação que falha não trava as seguintes nem perde o pendente', async () => {

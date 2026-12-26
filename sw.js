@@ -5,18 +5,18 @@
    Mudou qualquer arquivo do app? Execute `npm run versao`: é a VERSAO nova que faz os aparelhos baixarem tudo de novo.
    Arquivo novo entra em ARQUIVOS; testes/sincronizacao.test.js confere. */
 'use strict';
-const VERSAO = 'dc9bde6952';
+const VERSAO = '655ae8bdf8';
 const ARQUIVOS = [
   './',
   './manifest.json',
-  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css', './css/ligar.css',
+  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css', './css/ligar.css', './css/trilhas.css',
   './fontes/archivo-latin-wdth-normal.woff2',
   './icones/icone.svg', './icones/apple-touch-icon.png', './icones/icone-192.png', './icones/icone-512.png', './icones/icone-mascara-512.png',
   './js/app.js', './js/modelo.js', './js/dados.js', './js/ui.js',
   './js/busca.js', './js/leitor.js', './js/cor.js', './js/importar.js',
-  './js/ordenar.js', './js/epocas.js', './js/arrumar.js',
+  './js/ordenar.js', './js/epocas.js', './js/arrumar.js', './js/trilhas.js', './js/vitrine.js',
   './js/sincronizar.js', './js/copia.js', './js/instalar.js', './js/qr.js', './js/ligar.js',
-  './js/telas/estante.js', './js/telas/adicionar.js', './js/telas/ficha.js', './js/telas/arrumar.js', './js/telas/ajustes.js', './js/telas/pecas.js', './js/telas/completar.js',
+  './js/telas/estante.js', './js/telas/adicionar.js', './js/telas/ficha.js', './js/telas/arrumar.js', './js/telas/ajustes.js', './js/telas/pecas.js', './js/telas/completar.js', './js/telas/trilhas.js', './js/telas/passo.js', './js/telas/tabua.js',
   './vendor/html5-qrcode.min.js',
 ];
 

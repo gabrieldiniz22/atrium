@@ -1,13 +1,14 @@
 // A ficha do livro: tudo editável, guardado a cada campo, sem botão de salvar.
 import { h, icone, aviso, abrirFolha, campo } from '../ui.js';
 import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js';
-import { livro as lerLivro, livros, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, aoMudar } from '../dados.js';
+import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, aoMudar } from '../dados.js';
+import { novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
 import { completarLivro, desconhecido, emFila } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
 import { cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
 export { lombada, semTitulo };
 
-/** Acrescenta à biblioteca um tema ou uma trilha. Devolve o nome que já existia quando só mudam acento ou maiúsculas. */
+/** Acrescenta um tema à biblioteca. Devolve o nome que já existia quando só mudam acento ou maiúsculas. */
 export function acrescentarNome(lista, nome) {
   const n = nome.replace(/\s+/g, ' ').trim();
   if (!n) return Promise.resolve('');
@@ -147,19 +148,25 @@ export function abrirFicha(id) {
   }
   pintarTemas(); partes.push(pintarTemas);
 
-  /* ---------- trilha ---------- */
+  /* ---------- trilhas ---------- */
 
-  const sugestoes = h('datalist', { id: 'fi-trilhas' });
-  const pintarTrilhas = () => {
-    const nomes = [...new Set([...biblioteca().trilhas, ...livros().map(l => l.trilha)])].filter(Boolean);
-    sugestoes.replaceChildren(...nomes.map(t => h('option', { value: t })));
+  const nasTrilhas = h('ul', { class: 'fi-trilhas' }), escolherTrilha = h('div', { class: 'acoes', hidden: true });
+  const porNaTrilha = h('button', { type: 'button', 'aria-expanded': 'false', onclick: () => { escolherTrilha.hidden = !escolherTrilha.hidden; pintarTrilhas(); } }, 'Pôr em uma trilha');
+  const entrar = async t => {
+    const novo = novoPasso(passoDoLivro(atual));
+    escolherTrilha.hidden = true;
+    if (await mudarTrilha(t.id, x => porPassos(x, [novo])).catch(e => { console.error(e); aviso('Não foi possível guardar. Tente de novo.'); return null; })) aviso(`Entrou em ${t.nome}.`, { acao: { texto: 'Desfazer', fn: () => mudarTrilha(t.id, x => tirarPasso(x, novo.id)) } });
   };
+  function pintarTrilhas() {
+    const ts = trilhas(), abertas = ts.filter(t => !t.encerradaEm);
+    const meus = ts.flatMap(t => t.passos.map((p, i) => ({ t, p, n: i + 1 }))).filter(x => x.p.livroId === id);
+    nasTrilhas.hidden = !meus.length;
+    nasTrilhas.replaceChildren(...meus.map(x => h('li', {}, h('a', { href: '#trilhas?t=' + encodeURIComponent(x.t.id), onclick: () => folha.fechar() }, `${x.t.nome}, passo ${x.n}`))));
+    porNaTrilha.setAttribute('aria-expanded', String(!escolherTrilha.hidden));
+    escolherTrilha.replaceChildren(...abertas.map(t => h('button', { type: 'button', onclick: () => entrar(t) }, t.nome)),
+      h('button', { type: 'button', class: 'simples', onclick: async () => { const { folhaNova } = await import('./passo.js'); folhaNova({ aoCriar: entrar }); } }, 'Nova trilha'));
+  }
   pintarTrilhas(); partes.push(pintarTrilhas);
-  const proximaOrdem = l => {
-    if (!l.trilha || l.trilhaOrdem != null) return '';
-    const usadas = livros().filter(x => x.id !== id && x.trilha === l.trilha).map(x => x.trilhaOrdem || 0);
-    return usadas.length ? 'Próximo lugar livre: ' + (Math.max(0, ...usadas) + 1) : '';
-  };
 
   /* ---------- medidas ---------- */
 
@@ -241,12 +248,7 @@ export function abrirFicha(id) {
     campo('Tema', tema), novoTema,
     opcoes('Leitura', 'status', Object.entries(STATUS), ''),
     opcoes('Uso', 'uso', Object.entries(USOS).map(([v, n]) => [Number(v), n]), 0),
-    h('div', { class: 'fi-trilha' },
-      texto('Trilha de leitura', 'trilha', {
-        controle: h('input', { type: 'text', list: 'fi-trilhas', autocomplete: 'off' }), soNoFim: true,
-        gravar: async v => guardar({ trilha: await acrescentarNome('trilhas', v) }),
-      }),
-      texto('Ordem na trilha', 'trilhaOrdem', { ...inteiro(1, 9999, 'Um número inteiro, a partir de 1.'), ajuda: proximaOrdem }), sugestoes),
+    h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Trilhas de leitura'), nasTrilhas, h('div', { class: 'acoes' }, porNaTrilha), escolherTrilha),
     h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Medidas em centímetros'), formato.el,
       h('div', { class: 'fi-medidas' }, medida('Altura', 'altura', 100), medida('Largura', 'largura', 100), medida('Espessura', 'espessura', 30))),
     cor.el,

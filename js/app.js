@@ -1,9 +1,10 @@
-// Abre os dados e troca de tela pelo endereço (#estante, #adicionar, #arrumar, #ajustes).
+// Abre os dados e troca de tela pelo endereço (#estante, #trilhas, #adicionar, #arrumar, #ajustes).
 import { abrir } from './dados.js';
 import { h, icone } from './ui.js';
 
 const TELAS = {
   estante: { nome: 'Estante', carregar: () => import('./telas/estante.js') },
+  trilhas: { nome: 'Trilhas', carregar: () => import('./telas/trilhas.js') },
   adicionar: { nome: 'Adicionar', carregar: () => import('./telas/adicionar.js') },
   arrumar: { nome: 'Arrumar', carregar: () => import('./telas/arrumar.js') },
   ajustes: { nome: 'Ajustes', carregar: () => import('./telas/ajustes.js') },

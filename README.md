@@ -1,6 +1,6 @@
 # Atrium
 
-Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, desenha a estante com as lombadas e sugere em que prateleira cada um vai. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
+Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, desenha a estante com as lombadas, sugere em que prateleira cada um vai e acompanha trilhas de leitura. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
 
 É um site estático: HTML, CSS e módulos JavaScript, sem etapa de montagem. O que está no repositório é o que vai ao ar.
 
@@ -35,9 +35,11 @@ A câmera só funciona em https ou em localhost.
 | `js/telas/` | Uma tela por arquivo |
 | `js/busca.js`, `js/leitor.js`, `js/cor.js`, `js/importar.js`, `js/telas/completar.js` | Cadastro, medidas e cor |
 | `js/ordenar.js`, `js/epocas.js`, `js/arrumar.js` | Ordem e plano de arrumação |
+| `js/trilhas.js`, `js/vitrine.js`, `js/telas/trilhas.js`, `js/telas/passo.js`, `js/telas/tabua.js` | Trilhas de leitura |
 | `js/sincronizar.js`, `js/copia.js`, `js/qr.js` | Planilha, cópia de segurança e código para ligar outro aparelho |
 | `servidor/Codigo.gs` | O lado da planilha, em Google Apps Script |
 | `sw.js`, `manifest.json`, `js/instalar.js`, `icones/` | Instalação e uso sem internet |
+| `docs/trilha.md` | De onde vieram as escolhas da trilha de leitura |
 | `testes/` | Testes. `planilha-simulada.js` faz o papel do Google |
 
 ## Créditos

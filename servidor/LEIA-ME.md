@@ -55,6 +55,7 @@ No iPhone, faça assim: abra o Atrium no Safari, toque em Compartilhar > Adicion
 ## O que saber sobre a planilha
 
 - Ela é para ler, ordenar e imprimir. O que você mudar nela à mão não volta para o app. O que vale é a última coluna, "dados", e ela não deve ser editada.
+- Cada trilha de leitura ocupa uma linha entre os livros, com "Trilha:" no título e os passos por extenso.
 - Livro apagado no app aparece riscado. A linha fica ali para os outros aparelhos saberem que ele foi apagado.
 - Se alguém apagou linhas ou estragou algo, abra o Atrium em Ajustes > Mais opções > Conferir tudo de novo. O que o aparelho tem e a planilha não tem sobe outra vez.
 

@@ -1,5 +1,5 @@
 // Arrumar: os móveis da pessoa, a ordem e o plano de que livro vai em qual prateleira.
-import { livros, biblioteca, salvarBiblioteca, salvarVarios, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
+import { livros, trilhas, biblioteca, salvarBiblioteca, salvarVarios, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
 import { medidasDe, novoId } from '../modelo.js';
 import { ordenar } from '../ordenar.js';
 import { planejar, oQueFalta, locaisDoPlano, mesmoLocal, descreverLocal } from '../arrumar.js';
@@ -139,7 +139,7 @@ export function montar(el) {
         temPrateleira && h('div', { class: 'acoes' }, h('a', { class: 'botao', href: '#adicionar' }, 'Adicionar livros')));
       return;
     }
-    const naOrdem = ordenar(todos, ordem, bib), porId = new Map(todos.map(l => [l.id, l]));
+    const naOrdem = ordenar(todos, ordem, { ...bib, trilhas: trilhas() }), porId = new Map(todos.map(l => [l.id, l]));
     plano = planejar(naOrdem, bib.moveis, { folga });
     const locais = locaisDoPlano(plano);
     const usadas = plano.prateleiras.filter(p => p.livros.length).length;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { novoLivro } from '../js/modelo.js';
 import { criarGoogle } from './planilha-simulada.js';
 
-const BIB = { nome: 'A do primeiro', temas: ['Filosofia'], trilhas: [], epocas: {}, moveis: [{ id: 'm1', nome: 'Sala', largura: 80, prateleiras: [{ altura: 30 }, { altura: 30 }] }], alteradoEm: 1000 };
+const BIB = { nome: 'A do primeiro', temas: ['Filosofia'], epocas: {}, moveis: [{ id: 'm1', nome: 'Sala', largura: 80, prateleiras: [{ altura: 30 }, { altura: 30 }] }], alteradoEm: 1000 };
 
 function pronto() {
   const g = criarGoogle();

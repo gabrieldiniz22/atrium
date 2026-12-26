@@ -43,8 +43,6 @@ export function novoLivro(d = {}) {
     capa: /^https:\/\//i.test(d.capa || '') ? d.capa : '',
     tema: texto(d.tema),
     assuntos: lista(d.assuntos),
-    trilha: texto(d.trilha),
-    trilhaOrdem: numero(d.trilhaOrdem),
     status: d.status in STATUS ? d.status : '',
     uso: [1, 2, 3].includes(Number(d.uso)) ? Number(d.uso) : 0,
     local: d.local && d.local.movelId ? {
@@ -132,7 +130,7 @@ const ordenado = v => (Array.isArray(v) ? '[' + v.map(ordenado).join() + ']'
 export const igual = (a, b) => ordenado(a) === ordenado(b);
 
 // quem mudou o campo desde a versão em comum fica com ele; se os dois mudaram, vale o mais novo
-const escolher = (base, novo, velho) => (igual(novo, base) ? velho : novo);
+export const escolher = (base, novo, velho) => (igual(novo, base) ? velho : novo);
 const FORA = new Set(['id', 'bibliotecaId', 'criadoEm', 'alteradoEm']);
 
 /** Junta duas edições do mesmo livro. `base` é a última versão que os dois lados tinham em comum. */
@@ -142,19 +140,30 @@ export function juntarLivros(base, meu, dele) {
   return junto;
 }
 
-/** Junta listas: entra o que qualquer lado acrescentou, sai o que qualquer lado tirou. */
-function juntarListas(base, novo, velho, id = x => x) {
+/**
+ * Junta listas: entra o que qualquer lado acrescentou, sai o que qualquer lado tirou. O que um lado pôs no meio fica
+ * depois do mesmo vizinho, e o que pôs no fim fica no fim. Com `unir`, cada item se junta campo a campo, e item mexido
+ * de um lado não some porque o outro o tirou.
+ */
+export function juntarListas(base, novo, velho, id = x => x, unir = null) {
   if (igual(novo, base)) return velho;
   if (igual(velho, base)) return novo;
   const de = l => new Map(l.map(x => [id(x), x])), b = de(base), n = de(novo), v = de(velho);
   const comuns = l => l.map(id).filter(k => b.has(k) && n.has(k) && v.has(k)).join('\n');
   const reordenou = l => comuns(l) !== comuns(base);
   const [guia, outra] = reordenou(novo) || !reordenou(velho) ? [n, v] : [v, n];
-  return [...guia.keys()].filter(k => outra.has(k) || !b.has(k)).concat([...outra.keys()].filter(k => !guia.has(k) && !b.has(k)))
-    .map(k => (n.has(k) && v.has(k) ? escolher(b.get(k), n.get(k), v.get(k)) : n.get(k) ?? v.get(k)));
+  const mexido = (l, k) => unir && l.has(k) && !igual(l.get(k), b.get(k));
+  const fica = k => (n.has(k) && v.has(k)) || !b.has(k) || mexido(n, k) || mexido(v, k);
+  const ordem = [...guia.keys()].filter(fica), daOutra = [...outra.keys()], ultimo = daOutra.findLastIndex(k => ordem.includes(k));
+  let antes = -1;
+  daOutra.forEach((k, i) => {
+    const onde = ordem.indexOf(k);
+    if (onde >= 0) antes = onde; else if (fica(k)) i > ultimo ? ordem.push(k) : ordem.splice(++antes, 0, k);
+  });
+  return ordem.map(k => (n.has(k) && v.has(k) ? (unir || escolher)(b.get(k), n.get(k), v.get(k)) : n.get(k) ?? v.get(k)));
 }
 
-/** Junta duas edições da mesma biblioteca: temas, trilhas e móveis item a item. */
+/** Junta duas edições da mesma biblioteca: temas e móveis item a item. */
 export function juntarBibliotecas(base, minha, dela) {
   const [n, v] = minha.alteradoEm > dela.alteradoEm ? [minha, dela] : [dela, minha];
   const pares = o => Object.entries(o || {}).map(([autor, ano]) => ({ autor, ano }));
@@ -162,7 +171,6 @@ export function juntarBibliotecas(base, minha, dela) {
     ...dela,
     nome: escolher(base.nome, n.nome, v.nome),
     temas: juntarListas(base.temas, n.temas, v.temas),
-    trilhas: juntarListas(base.trilhas, n.trilhas, v.trilhas),
     moveis: juntarListas(base.moveis, n.moveis, v.moveis, m => m.id),
     epocas: Object.fromEntries(juntarListas(pares(base.epocas), pares(n.epocas), pares(v.epocas), p => p.autor).map(p => [p.autor, p.ano])),
   };

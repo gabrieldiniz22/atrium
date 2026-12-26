@@ -22,26 +22,40 @@ export function planejar(livrosOrdenados, moveis, { folga = 0.1 } = {}) {
     const util = Math.floor(mmMovel(m.largura) * (1 - livre) + ACERTO);
     return { m, indice, alto: mmMovel(p.altura), util, resta: util, livros: [] };
   }));
+  const itens = livrosOrdenados.map(l => {
+    const m = medidasDe(l);
+    return { id: l.id, alto: mmLivro(m.altura) + LIVRE_EM_CIMA * 10, grosso: mmLivro(m.espessura) };
+  });
   const semLugar = [], deslocados = [];
   let vez = 0;
 
-  for (const livro of livrosOrdenados) {
-    const medidas = medidasDe(livro);
-    const alto = mmLivro(medidas.altura) + LIVRE_EM_CIMA * 10, grosso = mmLivro(medidas.espessura);
-    const daAltura = p => p.alto >= alto, comporta = p => daAltura(p) && p.util >= grosso, cabe = p => daAltura(p) && p.resta >= grosso;
-    const guardar = p => { p.livros.push(livro.id); p.resta -= grosso; };
+  /* Um livro alto sai da ordem para não desperdiçar a prateleira baixa. Uma fila deles é outro caso: se,
+     no que viria a seguir, os altos passam da metade do espaço que resta, pular a prateleira estraga
+     menos a ordem do que tirar um por um. */
+  const vemFilaDeAltos = (p, n) => {
+    let soma = 0, altos = 0, grossura = 0;
+    for (let k = n; k < itens.length && soma < p.util; k++) {
+      soma += itens[k].grosso;
+      if (p.alto < itens[k].alto) { altos++; grossura += itens[k].grosso; }
+    }
+    return altos >= 3 && grossura * 2 > p.resta;
+  };
 
-    // segue a sequência: passa adiante só as prateleiras que já não têm largura para este livro
+  itens.forEach(({ id, alto, grosso }, n) => {
+    const daAltura = p => p.alto >= alto, cabe = p => daAltura(p) && p.resta >= grosso;
+    const guardar = p => { p.livros.push(id); p.resta -= grosso; };
+
+    // segue a sequência: passa adiante as prateleiras sem largura para este livro e as baixas demais para a fila
     let i = vez;
-    while (i < ps.length && comporta(ps[i]) && !cabe(ps[i])) i++;
-    if (i < ps.length && cabe(ps[i])) { vez = i; guardar(ps[i]); continue; }
+    while (i < ps.length && !cabe(ps[i]) && (daAltura(ps[i]) ? ps[i].util >= grosso : vemFilaDeAltos(ps[i], n))) i++;
+    if (i < ps.length && cabe(ps[i])) { vez = i; guardar(ps[i]); return; }
 
-    /* A prateleira da vez não serve para este livro. Ele procura outra, primeiro adiante e depois
-       atrás, e a vez não anda: os próximos livros continuam enchendo a mesma prateleira. */
-    const outra = i < ps.length ? ps.slice(i + 1).find(cabe) || ps.slice(0, i).find(cabe) : null;
-    if (outra) { deslocados.push(livro.id); guardar(outra); }
-    else semLugar.push({ id: livro.id, motivo: ps.length && !ps.some(daAltura) ? 'altura' : 'espaco' });
-  }
+    /* A prateleira da vez não serve para este livro. Ele vai para a próxima que sirva ou, se não houver,
+       para a mais perto entre as de trás. A vez não anda: os próximos continuam enchendo a mesma. */
+    const outra = ps.slice(i + 1).find(cabe) || ps.slice(0, i).findLast(cabe);
+    if (outra) { deslocados.push(id); guardar(outra); }
+    else semLugar.push({ id, motivo: ps.length && !ps.some(daAltura) ? 'altura' : 'espaco' });
+  });
 
   return {
     prateleiras: ps.map(p => ({
@@ -52,15 +66,18 @@ export function planejar(livrosOrdenados, moveis, { folga = 0.1 } = {}) {
   };
 }
 
-/** O que falta para caber tudo, em cm: largura de prateleira por falta de espaço e por altura, e a altura pedida. */
+/** O que falta para caber tudo, em cm. `alturaPedida` e `alturaDoEspaco` são a altura livre que o mais alto de cada caso pede. */
 export function oQueFalta(plano, livros, { folga = 0.1 } = {}) {
   const porId = new Map(livros.map(l => [l.id, medidasDe(l)]));
   const soma = motivo => {
     const mm = plano.semLugar.filter(s => s.motivo === motivo).reduce((t, s) => t + mmLivro(porId.get(s.id).espessura), 0);
     return Math.ceil(mm / (1 - Math.min(0.9, Math.max(0, folga))) / 10 - ACERTO) || 0;
   };
-  const altos = plano.semLugar.filter(s => s.motivo === 'altura').map(s => porId.get(s.id).altura);
-  return { espaco: soma('espaco'), altura: soma('altura'), alturaPedida: altos.length ? Math.ceil(Math.max(...altos) + LIVRE_EM_CIMA - ACERTO) : 0 };
+  const maisAlto = motivo => {
+    const altos = plano.semLugar.filter(s => s.motivo === motivo).map(s => porId.get(s.id).altura);
+    return altos.length ? Math.ceil(Math.max(...altos) + LIVRE_EM_CIMA - ACERTO) : 0;
+  };
+  return { espaco: soma('espaco'), alturaDoEspaco: maisAlto('espaco'), altura: soma('altura'), alturaPedida: maisAlto('altura') };
 }
 
 /** O `local` de cada livro neste plano: Map de id para {movelId, prateleira, posicao}. */

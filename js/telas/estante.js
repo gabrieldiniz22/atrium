@@ -8,7 +8,8 @@ import { abrirFicha } from './ficha.js';
 
 /* ---------- texto usado aqui e na tela de arrumar ---------- */
 
-export const numero = (n, casas = 1) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const FORMATO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+export const numero = n => FORMATO.format(n);
 export const quantos = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`;
 export const nomeDoLivro = l => l.titulo || (l.isbn ? 'ISBN ' + l.isbn : 'Livro sem título');
 const autoresDe = l => (l.autores || []).join(', ');
@@ -19,7 +20,7 @@ const autoresDe = l => (l.autores || []).join(', ');
 export function escolha(rotulo, opcoes, valor, aoTrocar) {
   const visto = h('span', { 'aria-hidden': 'true' });
   const select = h('select', { 'aria-label': rotulo });
-  const el = h('span', { class: 'es-escolha' }, visto, select);
+  const el = h('span', { class: 'es-escolha' }, select, visto);
   const mostrar = () => { visto.textContent = select.selectedOptions[0]?.textContent || ''; };
   select.addEventListener('change', () => { mostrar(); aoTrocar(select.value); });
   el.definir = (novas, v) => {
@@ -178,7 +179,7 @@ export function montar(el) {
   const porStatus = escolha('Mostrar por status', FILTROS_STATUS, filtros.status, v => { filtros.status = v; desenhar(); });
   const porTema = escolha('Mostrar por tema', [], '', v => { filtros.tema = v; desenhar(); });
   const busca = h('input', {
-    type: 'search', placeholder: 'Título, autor, tema ou ISBN', 'aria-label': 'Buscar na estante', value: filtros.busca, autocomplete: 'off', enterkeyhint: 'search',
+    type: 'search', placeholder: 'Título, autor ou ISBN', 'aria-label': 'Buscar por título, autor, tema ou ISBN', value: filtros.busca, autocomplete: 'off', enterkeyhint: 'search',
     oninput: () => { clearTimeout(espera); espera = setTimeout(() => { filtros.busca = busca.value; desenhar(); }, 120); },
   });
   let espera = 0;
@@ -367,8 +368,9 @@ export function montar(el) {
   let dedo = null, engolirClique = 0;
   palco.addEventListener('click', e => {
     if (performance.now() < engolirClique) return;
-    const b = e.target.closest('[data-id]') || (e.target.closest('tr, li')?.querySelector('[data-id]'));
-    if (b && !getSelection()?.toString()) abrir(b.dataset.id);
+    // na lista, a linha toda abre a ficha, a não ser que a pessoa esteja selecionando texto
+    const b = e.target.closest('[data-id]') || (!getSelection()?.toString() && e.target.closest('tr, li')?.querySelector('[data-id]'));
+    if (b) abrir(b.dataset.id);
   });
   palco.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') { const b = deLombada(e.target); b ? mostrarResumo(b) : esconderResumo(); } });
   palco.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') esconderResumo(); });

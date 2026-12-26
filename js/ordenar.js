@@ -121,6 +121,7 @@ const EPOCAS = [
   [1861, 'Século XIX'],
   [Infinity, 'Século XX em diante'],
 ];
+const MES = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 const ORDEM_STATUS = ['lendo', 'quero', 'lido'];
 const sem = rotulo => ({ falta: 1, id: 'sem', rotulo, grupo: [], fino: [] });
 
@@ -175,7 +176,7 @@ const LEITORES = {
   },
   recentes(l) {
     if (!(l.criadoEm > 0)) return sem('Sem data de cadastro');
-    const d = new Date(l.criadoEm), mes = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const d = new Date(l.criadoEm), mes = MES.format(d);
     return {
       id: d.getFullYear() + '-' + (d.getMonth() + 1), rotulo: mes[0].toUpperCase() + mes.slice(1),
       grupo: [-(d.getFullYear() * 12 + d.getMonth())], fino: [-l.criadoEm],

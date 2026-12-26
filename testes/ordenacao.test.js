@@ -221,6 +221,8 @@ test('regra 10: 1500 casos ao acaso', () => {
       const serve = plano.prateleiras.some(p => porId.get(s.id).altura + 1 <= p.altura + 1e-9);
       assert.equal(s.motivo, plano.prateleiras.length && !serve ? 'altura' : 'espaco', 'caso ' + caso);
       s.motivo === 'altura' ? altura++ : espaco++;
+      // só fica sem lugar quem não cabe mesmo em nenhuma, nem no espaço que sobrou
+      assert.ok(!plano.prateleiras.some(p => porId.get(s.id).altura + 1 <= p.altura && porId.get(s.id).espessura <= p.util - p.ocupado - 0.1), 'caso ' + caso);
     }
     for (const id of plano.deslocados) assert.ok(plano.prateleiras.some(p => p.livros.includes(id)));
     deslocados += plano.deslocados.length;
@@ -237,13 +239,27 @@ test('arrumar: livro alto não desperdiça a prateleira da vez', () => {
   assert.deepEqual(locaisDoPlano(p).get(alto.id), { movelId: 'y', prateleira: 1, posicao: 0 });
 });
 
+test('arrumar: fila de livros altos pula a prateleira baixa em vez de sair toda da ordem', () => {
+  const baixos = n => Array.from({ length: n }, () => L({ altura: 18, espessura: 2 })), altos = n => Array.from({ length: n }, () => L({ altura: 23, espessura: 2 }));
+  const ls = [...altos(5), ...altos(4), ...baixos(1)];
+  const m = [movel('x', 10, 25, 20, 25)], ids = v => v.map(l => l.id);
+  const p = planejar(ls, m, { folga: 0 });
+  assert.deepEqual(p.prateleiras.map(x => x.livros), [ids(ls.slice(0, 5)), [], ids(ls.slice(5))]);
+  assert.deepEqual(p.deslocados, []);
+  // a prateleira pulada recebe quem não teria mais onde ficar
+  const mais = [...ls, ...baixos(2)], q = planejar(mais, m, { folga: 0 });
+  assert.deepEqual(q.prateleiras[1].livros, ids(mais.slice(10)));
+  assert.deepEqual(q.deslocados, ids(mais.slice(10)));
+  assert.equal(q.semLugar.length, 0);
+});
+
 test('arrumar: encaixe exato, dedo livre em cima e motivos', () => {
   const dez = Array.from({ length: 10 }, () => L({ altura: 24, espessura: 1.1 }));
   assert.equal(planejar(dez, [movel('x', 11, 25)], { folga: 0 }).semLugar.length, 0);
   assert.deepEqual(planejar(dez, [movel('x', 11, 24.9)], { folga: 0 }).semLugar.map(s => s.motivo), Array(10).fill('altura'));
   const cheio = planejar(dez, [movel('x', 11, 25)], { folga: 0.1 });
   assert.deepEqual(cheio.semLugar, [{ id: dez[9].id, motivo: 'espaco' }]);
-  assert.deepEqual(oQueFalta(cheio, dez, { folga: 0.1 }), { espaco: 2, altura: 0, alturaPedida: 0 });
+  assert.deepEqual(oQueFalta(cheio, dez, { folga: 0.1 }), { espaco: 2, alturaDoEspaco: 25, altura: 0, alturaPedida: 0 });
   assert.equal(oQueFalta(planejar(dez, [movel('x', 11, 20)]), dez).alturaPedida, 25);
   assert.equal(planejar(dez, []).semLugar[0].motivo, 'espaco');
   assert.deepEqual(planejar([], [movel('x', 80, 30)]).prateleiras[0], { movelId: 'x', movelNome: 'Móvel x', indice: 0, altura: 30, largura: 80, util: 72, ocupado: 0, livros: [] });

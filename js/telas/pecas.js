@@ -3,6 +3,7 @@ import { h, icone, aviso } from '../ui.js';
 import { medidasDe } from '../modelo.js';
 import { livros } from '../dados.js';
 import { corDaImagem, CORES_COMUNS } from '../cor.js';
+import { capa as desenhoDaCapa, desenharLombada, tela } from '../atrio/encadernar.js';
 
 export const cm = n => (n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
 export const semTitulo = l => l.titulo || (l.isbn ? 'ISBN ' + l.isbn : 'Livro sem título');
@@ -16,10 +17,26 @@ export function letraSobre(cor) {
 /** A lombada em proporção: `escala` é quantos px valem 1 cm. */
 export function lombada(livro, escala, { titulo = false } = {}) {
   const m = medidasDe(livro), largura = Math.max(4, m.espessura * escala);
+  if (titulo && livro.cor && largura >= 8) {
+    const c = tela(m.espessura, m.altura, escala * Math.min(3, devicePixelRatio || 1)); desenharLombada(c, livro, m.espessura, m.altura);
+    c.canvas.style.cssText = `width:${largura}px;height:${m.altura * escala}px`; c.canvas.className = 'fi-lombada'; c.canvas.setAttribute('aria-hidden', 'true');
+    return c.canvas;
+  }
   return h('span', {
     class: 'fi-lombada' + (livro.cor ? '' : ' fi-sem-cor'), 'aria-hidden': 'true',
     style: { width: largura + 'px', height: m.altura * escala + 'px', ...(livro.cor ? { backgroundColor: livro.cor, color: letraSobre(livro.cor) } : {}) },
   }, titulo && largura >= 13 ? h('span', {}, livro.titulo) : null);
+}
+
+/** A capa que o Atrium desenha para o livro, enquanto não há foto dela. */
+export function capaDesenhada(livro, escala) { const c = desenhoDaCapa(livro, escala); c.classList.add('fi-capa'); c.setAttribute('aria-hidden', 'true'); return c; }
+
+/** A foto da capa, se a base tiver uma que abra; senão, a desenhada. */
+export function capaDe(livro, escala) {
+  const m = medidasDe(livro);
+  return livro.capa ? h('img', {
+    class: 'fi-capa', src: livro.capa, alt: '', referrerpolicy: 'no-referrer', style: { height: m.altura * escala + 'px', width: m.largura * escala + 'px' }, onerror: e => e.target.replaceWith(capaDesenhada(livro, escala)),
+  }) : capaDesenhada(livro, escala);
 }
 
 /**

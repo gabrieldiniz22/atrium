@@ -5,7 +5,7 @@ import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLiv
 import { dizerLugar, novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
 import { completarLivro, desconhecido, emFila } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
-import { cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
+import { capaDe, cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
 export { lombada, semTitulo };
 
 /** Acrescenta um tema à biblioteca. Devolve o nome que já existia quando só mudam acento ou maiúsculas. */
@@ -103,16 +103,13 @@ export function abrirFicha(id) {
   const palco = h('div', { class: 'fi-palco' }), sobre = h('div', { class: 'fi-sobre' });
   function pintarTopo() {
     const m = medidasDe(atual), escala = Math.min(6, 168 / m.altura);
-    const capa = atual.capa ? h('img', {
-      class: 'fi-capa', src: atual.capa, alt: '', referrerpolicy: 'no-referrer',
-      style: { height: m.altura * escala + 'px', width: m.largura * escala + 'px' }, onerror: e => e.target.remove(),
-    }) : null;
+    const capa = capaDe(atual, escala);
     palco.style.setProperty('--cm', escala + 'px');
     const alto = Math.max(20, Math.ceil(m.altura / 10) * 10);
     palco.replaceChildren(
       h('span', { class: 'fi-regua', 'aria-hidden': 'true', style: { height: alto * escala + 'px' } },
         Array.from({ length: alto / 10 }, (_, i) => h('span', { style: { bottom: (i + 1) * 10 * escala + 'px' } }, (i + 1) * 10))),
-      lombada(atual, escala, { titulo: true }), capa || '');
+      lombada(atual, escala, { titulo: true }), capa);
     sobre.replaceChildren(...[
       h('p', { class: 'numero' }, `${cm(m.altura)} × ${cm(m.largura)} × ${cm(m.espessura)} cm`),
       m.estimadas.length === 3 ? h('small', {}, 'Medidas estimadas. Meça o livro para a estante ficar exata.')

@@ -6,7 +6,7 @@ Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o dono do p
 
 1. No celular, apontar a câmera para o código de barras (ISBN) de um livro atrás do outro e ter cada um cadastrado, com título, autor e medidas preenchidos quando a base tiver.
 2. No computador, cadastrar por ISBN, por título, à mão ou colando uma lista.
-3. Ver a estante desenhada, com as lombadas em altura, espessura e cor proporcionais às reais.
+3. Ver a biblioteca em uma sala, com cada livro em altura, espessura e cor proporcionais às reais, e também só as lombadas ou uma lista.
 4. Ordenar por conteúdo, tamanho e cor, e também por trilha de leitura, status, frequência de uso, época do autor, autor, título e data de cadastro. Sempre com um critério principal e um segundo critério dentro dele.
 5. Informar os móveis que tem (largura e altura das prateleiras) e receber o plano de arrumação: qual livro vai em qual prateleira, em que ordem.
 6. Ter os mesmos dados no celular e no computador.
@@ -19,7 +19,7 @@ Leitura de lombadas por foto com IA, contas com login, empréstimos, resenhas, l
 ## Decisões
 
 - Site estático, sem etapa de montagem: HTML, CSS e módulos ES. Publicado pelo GitHub Pages. Instala na tela inicial (PWA) e abre sem internet.
-- Nenhuma dependência em tempo de execução além de `vendor/html5-qrcode.min.js` (leitor de código de barras; o Safari do iPhone não tem leitor próprio ligado).
+- Duas dependências em tempo de execução, guardadas em `vendor/`: `html5-qrcode.min.js` (leitor de código de barras; o Safari do iPhone não tem leitor próprio ligado) e `three.min.js` (a sala; só as partes usadas da versão 0.169).
 - Os dados ficam no aparelho (IndexedDB) e sincronizam com uma planilha Google da pessoa, por um Apps Script (`servidor/Codigo.gs`). Sem servidor configurado, o app funciona inteiro em um aparelho só.
 - Nenhum dado de livro, chave ou endereço de servidor entra no repositório, que é público.
 - Os nomes no código são em português, como a tela.
@@ -62,9 +62,15 @@ Trilha: `{id, tipo:'trilha', nome, pergunta, trechos:[{id, nome}], passos:[passo
 
 Passo: `{id, livroId, titulo, autor, enunciado, pedido, parte, para, trecho, estado, inicio, fim, antes, nota}`. `estado` é '', 'lendo', 'lido', 'parte' ou 'deixado'. Com `livroId` é livro da estante; só com `titulo` é livro que a pessoa ainda não tem; sem os dois é passo em aberto. `titulo` e `autor` são a cópia que fica se o livro sair da estante. `antes` é o status que o livro tinha, para devolver ao parar. Datas são texto do dia local, 'AAAA-MM-DD'.
 
-## A pilha
+## A sala
 
-Livro à espera fica de pé, o próximo encosta no vizinho, livro que passou deita na pilha, e o que está em leitura fica por cima com a fita. Tudo nas medidas e cores reais. Em um passo em aberto, a pessoa pode pedir uma pista ("Azul, fino, em Sala, prateleira 2") e procurar na estante de verdade um livro esquecido. A graça vem dos livros da pessoa, e nada mais. O que sustenta cada escolha está em `docs/trilha.md`.
+A estante abre em uma sala redonda, em três dimensões. Cada grupo da ordem escolhida ocupa um nicho, com o nome gravado; grupo grande continua no nicho seguinte. Os livros têm as medidas e as cores de verdade. Grupo pequeno mostra as capas, grupo grande mostra as lombadas, e um botão troca. Trocar a ordem faz os livros voarem para os nichos novos. Nicho sem livro é jardim. A luz é a da hora do aparelho, e o relógio de sol da planta a muda. Tocar em um livro o põe na mão: gira, abre, mostra a folha de rosto. Cada livro lido acende uma estrela na cúpula, sem número nem aviso de meta.
+
+Quem prefere, ou o aparelho que não desenha em três dimensões, usa as lombadas ou a lista. Nada existe só na sala. As referências estão em `docs/referencias.md`.
+
+## O mosaico
+
+Cada trilha tem um mosaico, sorteado pela identidade dela e sempre o mesmo. Cada passo é um pedaço do desenho. Ler assenta as pedras daquele pedaço, e o fundo toma a cor do livro; lido em parte deixa falhas; deixado entra em pedra sem cor e o desenho continua. A figura só se descobre lendo. O mosaico da trilha em curso aparece no fundo da água da sala. Em um passo em aberto, a pessoa pode pedir uma pista ("Azul, fino, em Sala, prateleira 2") e procurar na estante de verdade um livro esquecido. O que sustenta cada escolha está em `docs/trilha.md`.
 
 ## Contratos entre os módulos
 
@@ -94,7 +100,15 @@ Trilhas:
 
 - `js/trilhas.js`: o modelo e a conta da cena, sem tela. `js/vitrine.js`: o que mostrar a quem monta.
 - `js/dados.js`: `trilhas`, `trilha`, `mudarTrilha(id, fn)`. Toda mudança parte da trilha como está agora, em uma gravação só com o status do livro.
-- `js/telas/trilhas.js` (todas, uma, olhar para trás), `js/telas/passo.js` (as folhas), `js/telas/tabua.js` (a cena).
+- `js/telas/trilhas.js` (todas, uma, olhar para trás), `js/telas/passo.js` (as folhas), `js/telas/tabua.js` (livros de pé e deitados, na sugestão e nos outros trechos).
+- `js/atrio/mosaico.js`: `criarMosaico({aoTocar})` para as telas, `mosaicoDaVez(trilhas, livroDe)` para a sala, `repartir(pedras, n, semente)` pura. `js/atrio/figuras.js` é gerado por `ferramentas/mosaicos.cjs`.
+
+Sala:
+
+- Só conta, sem tela: `js/atrio/planta.js` (`planta(grupos, jeito)`: nichos e o lugar de cada livro, em metros) e `js/atrio/tempo.js` (`luzDaHora(h)`).
+- Desenho em duas dimensões: `js/atrio/encadernar.js` (capa, lombada, quarta capa, em centímetros), `js/atrio/marmore.js` (`papel(semente)`), `js/atrio/paginas.js`, `js/atrio/jardim.js`.
+- Três dimensões: `js/atrio/cena.js` (câmera, gestos, laço), `js/atrio/arquitetura.js` (a malha), `js/atrio/glsl.js` (luz e materiais), `js/atrio/acervo.js` (todos os livros em um desenho só), `js/atrio/volume.js` (o livro na mão).
+- `js/telas/atrio.js`: o que fica por cima da cena. A sala é montada uma vez e fica de uma tela para a outra. `js/luz.js`: a cor do app conforme a hora.
 
 Sincronização:
 
@@ -129,10 +143,18 @@ Sincronização:
 22. Lista colada com coluna trilha vira passos na ordem da coluna de ordem, inclusive com livros que já estavam na estante. Repetir a mesma lista não duplica passo.
 23. Cópia em JSON leva e traz as trilhas. Livro da cópia que não entra por ISBN repetido tem seus passos ligados ao livro daqui. Cópia antiga, com a trilha no livro, vira trilha com passos.
 24. Trilha nunca conta como livro: não aparece na estante, na busca, na contagem, no plano nem no CSV de livros.
+25. Na sala, cada livro aparece exatamente uma vez, no nicho do seu grupo, na ordem escolhida, sem cobrir outro, sem passar da largura do nicho e sem furar a prateleira de cima. Tocar nele acha ele.
+26. Sem WebGL 2, ou se a placa de vídeo falhar, a estante volta às lombadas e tudo continua funcionando.
+27. O que se faz na sala com o dedo se faz também com o teclado ou por botão. Com movimento reduzido nada voa, e o que mudou já aparece no lugar.
+28. A luz muda sem saltos durante o dia inteiro. Sol e lua só trocam de lugar com a luz apagada.
+29. O código de barras da quarta capa é o do ISBN do livro, e a câmera do app o lê.
+30. No mosaico, cada pedra é de um passo e nenhum passo fica sem pedra. A mesma trilha tem sempre a mesma figura e os mesmos pedaços, enquanto não mudar o número de passos.
+31. Busca sem resultado não esvazia a sala: avisa e oferece mostrar todos.
 
 ## Texto e visual
 
-- Português do Brasil, frases curtas, tratamento por "você". Sem emoji, sem itálico, sem travessão, sem ponto do meio separando dados, sem maiúsculas em rótulo.
-- O livro é a cor da tela. A interface fica quieta: parede verde acinzentada, tinta verde escura, madeira na prateleira e uma única cor de destaque, o carmim da fita marcadora, usada para o que está ativo ou em leitura.
-- Uma família só, Archivo, usando a largura como recurso: condensada na lombada, normal na interface, expandida no título da tela.
-- Alvos de toque com 44 px ou mais, foco visível, contraste AA, tema claro e escuro, `prefers-reduced-motion` respeitado. Funciona de 360 px a 1440 px sem rolagem lateral da página.
+- Português do Brasil, frases curtas, tratamento por "você". Sem emoji, sem itálico, sem travessão, sem ponto do meio separando dados, sem maiúsculas em rótulo. A exceção são as inscrições na pedra e na faixa da sala.
+- Azul lápis da cúpula, vermelho das inscrições, ouro e pedra. O vermelho marca o que está ativo ou se pode mudar; o ouro faz esse papel sobre o azul. De dia o app é pedra clara, de noite é o céu; a pessoa pode fixar um dos dois em Ajustes.
+- Junicode nos títulos, nas frases e nos livros, com a largura como recurso na lombada. Ysabeau nos controles e textos pequenos.
+- O alto de cada tela é um pedaço da cúpula. Na sala, a cena é o conteúdo e por cima dela fica só o que se usa.
+- Alvos de toque com 44 px ou mais, foco visível, contraste AA, `prefers-reduced-motion` respeitado. Funciona de 360 px a 1440 px sem rolagem lateral da página.

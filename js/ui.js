@@ -17,8 +17,8 @@ export function h(tag, props = {}, ...filhos) {
 }
 
 const TRACOS = {
-  estante: 'M3 20h18M5 20V5h3v15M10 20V8h3v12M15.2 20 13.6 7l2.9-.4L18.2 20',
-  trilhas: 'M3 20h18M3.5 16.3h9.5V20M4.6 12.6h7.8v3.7M17 20V5.5h3.2V20',
+  estante: 'M4 20.5V11a8 8 0 0 1 16 0v9.5M2.5 20.5h19M8 20.5v-7.5h2.4v7.5M10.4 20.5v-9h2.8v9M13.2 20.5v-6.5H16v6.5',
+  trilhas: 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM12 6v12M6 12h12M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4',
   adicionar: 'M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10.3 8v8M13.7 8v8M17 8v8',
   arrumar: 'M4 3v18M20 3v18M4 9h16M4 16h16M7 9V5M10 9V4M7 16v-4M10 16v-5M13 16v-3',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4',
@@ -28,8 +28,14 @@ const TRACOS = {
   certo: 'M5 12.5l4.5 4.5L19 7.5',
   camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   lista: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  lombadas: 'M3 20h18M5 20V5h3v15M10 20V8h3v12M15.2 20 13.6 7l2.9-.4L18.2 20',
   sobe: 'M12 19V5M6 11l6-6 6 6',
   desce: 'M12 5v14M6 13l6 6 6-6',
+  antes: 'M15 5l-7 7 7 7',
+  depois: 'M9 5l7 7-7 7',
+  afastar: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  virar: 'M4 5h5v14H4zM13 5h7v14h-7M13 5v14M16 9h1.5',
+  sala: 'M4 20.5V11a8 8 0 0 1 16 0v9.5M2.5 20.5h19M8.5 20.5V12a3.5 3.5 0 0 1 7 0v8.5',
   apagar: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
 };
 export function icone(nome, tamanho = 24) {

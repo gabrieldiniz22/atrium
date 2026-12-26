@@ -7,7 +7,7 @@ import { buscarPorTitulo, completarLivro, colorir, comTema, desconhecido, emFila
 import { iniciarLeitor } from '../leitor.js';
 import { lerLista } from '../importar.js';
 import { abrirFicha } from './ficha.js';
-import { lombada, semTitulo } from './pecas.js';
+import { capaDe, lombada, semTitulo } from './pecas.js';
 import { abrirCompletar, incompleto } from './completar.js';
 
 /* ---------- cadastro, sem tela ---------- */
@@ -271,7 +271,7 @@ export function montar(el) {
     const sub = estado === 'pronto' ? l.autores.join(', ') || 'Sem autor' : ESTADOS[estado];
     return h('li', { class: 'ad-livro' + (estado === 'buscando' ? ' buscando' : '') },
       h('button', { type: 'button', class: 'ad-abre-ficha', onclick: () => abrirFicha(l.id) },
-        h('span', { class: 'ad-vao' }, lombada(l, 2.6)),
+        h('span', { class: 'ad-vao' }, l.titulo ? capaDe(l, 3.3) : lombada(l, 3.3)),
         h('span', { class: 'ad-texto' }, h('strong', { class: l.titulo ? '' : 'numero' }, semTitulo(l)), h('span', {}, sub))),
       desfazer ? h('button', { type: 'button', class: 'simples', 'aria-label': 'Desfazer: ' + semTitulo(l), onclick: desfazer }, 'Desfazer') : null);
   }

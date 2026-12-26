@@ -187,7 +187,7 @@ export function trocar(id, p) {
   const l = livroDe(p), aberto = !p.livroId && !p.titulo;
   escolherUm({ titulo: aberto ? 'Escolher o livro' : 'Trocar o livro', pedido: aberto ? p.pedido : null, aoEscolher: async novo => {
     const ok = await mudar(id, t => {
-      // passo que já foi para a pilha mantém situação e datas; o que estava em leitura volta a esperar, com o livro novo
+      // passo que já entrou no mosaico mantém situação e datas; o que estava em leitura volta a esperar, com o livro novo
       const r = p.estado === 'lendo' ? mudarEstado(t, p, '') : { trilha: t, livro: null };
       return { ...r, trilha: T.mudarPasso(r.trilha, p.id, T.passoDoLivro(novo)) };
     });
@@ -241,8 +241,8 @@ export function folhaParar(id, p, aoParar) {
   const f = abrirFolha('Parar aqui', [
     h('p', {}, 'Para retomar um dia, toque no livro na lista.'),
     h('div', { class: 'tr-linhas' },
-      linhaQueToca('Li em parte', 'Vai para a pilha. Se quiser, escreva até onde foi.', () => ir('parte', `${nome} foi para a pilha.`)),
-      linhaQueToca('Deixei este livro', 'Vai para a pilha do mesmo jeito.', () => ir('deixado', `${nome} foi para a pilha.`)),
+      linhaQueToca('Li em parte', 'Entra no mosaico com algumas falhas. Se quiser, escreva até onde foi.', () => ir('parte', `${nome} entrou no mosaico.`)),
+      linhaQueToca('Deixei este livro', 'Entra no mosaico em pedra sem cor. O desenho continua.', () => ir('deixado', `${nome} entrou no mosaico, em pedra sem cor.`)),
       linhaQueToca('Só uma pausa', 'Volta a ficar de pé, à espera.', () => ir('', `${nome} voltou a ficar de pé.`)))]);
 }
 
@@ -303,7 +303,7 @@ export function folhaPasso(id, passoId) {
 
   const data = (rotulo, nome) => { const c = h('input', { type: 'date', value: p[nome], max: '2999-12-31', onchange: () => guardar({ [nome]: c.value }) }); const pintar = () => { if (document.activeElement !== c) c.value = p[nome]; c.disabled = nome === 'fim' && !T.fechado(p); }; pintar(); partes.push(pintar); return campo(rotulo, c); };
   const f = abrirFolha(nomeDe(p), [
-    opcoes('Situação', Object.entries(T.ESTADOS), () => p.estado, v => passar(id, p, v, { texto: v === 'lendo' ? `${breve(p)} está em leitura.` : v ? `${breve(p)} foi para a pilha.` : `${breve(p)} voltou a ficar de pé.` })),
+    opcoes('Situação', Object.entries(T.ESTADOS), () => p.estado, v => passar(id, p, v, { texto: v === 'lendo' ? `${breve(p)} está em leitura.` : v ? `${breve(p)} entrou no mosaico.` : `${breve(p)} voltou a esperar.` })),
     opcoes('Para que você lê', Object.keys(PARA).map(k => [k, T.NOME_PARA[k]]), () => p.para, v => guardar({ para: p.para === v ? '' : v })),
     linhaPara, quatro,
     texto('Que parte', 'parte', h('input', { type: 'text', maxlength: 80, autocomplete: 'off' }), 'Como livros I e II. Vazio quer dizer o livro inteiro.'),

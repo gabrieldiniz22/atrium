@@ -5,7 +5,7 @@
 .aj-titulo { display: grid; gap: 6px; align-content: start; }
 .aj-titulo p { color: var(--tinta-2); font-size: 15px; }
 .aj-corpo { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.aj-situacao { font-size: 18px; font-weight: 560; overflow-wrap: anywhere; }
+.aj-situacao { font: 400 24px/1.2 var(--fonte); overflow-wrap: anywhere; }
 .aj-erro { color: var(--erro); }
 .aj-erro:empty, .aj-corpo > p:empty, .aj-fora:empty { display: none; }
 .aj-mais > p { color: var(--tinta-2); font-size: 15px; }
@@ -46,3 +46,4 @@ button.aj-item:active { transform: none; }
   .aj-secao { grid-template-columns: 250px minmax(0, 1fr); gap: 40px; padding: 30px 0; }
   .aj-outro { grid-template-columns: 290px minmax(0, 1fr); align-items: start; }
 }
+.aj-luzes { display: flex; flex-wrap: wrap; gap: 8px; }

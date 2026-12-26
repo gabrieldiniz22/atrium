@@ -22,6 +22,14 @@ function paraHex(L, a, b) {
     .map(c => { const v = c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055; return Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0'); }).join('');
 }
 
+/** Muda claridade (soma), croma (vezes) e matiz (graus) de uma cor, no mesmo espaço em que o olho compara. */
+export function ajustar(hex, { claro = 0, vivo = 1, gira = 0, fixo = null } = {}) {
+  const [L, a, b] = paraLab(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
+  const c = Math.hypot(a, b) * vivo, m = Math.atan2(b, a) + gira * Math.PI / 180;
+  return paraHex(Math.min(.98, Math.max(.06, fixo ?? L + claro)), c * Math.cos(m), c * Math.sin(m));
+}
+export const claridade = hex => paraLab(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)))[0];
+
 const FAIXAS = 36, NEUTRO = .024, VIVO = .09;
 
 /**

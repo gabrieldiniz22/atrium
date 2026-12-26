@@ -6,11 +6,11 @@ import { preencherLombada } from './estante.js';
 
 export const noComputador = () => matchMedia('(min-width: 860px)').matches;
 
-/** "Na pilha: República. Em leitura: Fédon. De pé: Confissões, um passo em aberto." */
+/** "No mosaico: República. Em leitura: Fédon. À espera: Confissões, um passo em aberto." */
 export function descreverCena(passos, livroDe) {
   const nomes = ps => ps.map(p => (livroDe(p) || p.titulo ? nomeDoPasso(p, livroDe(p)) : 'um passo em aberto')).join(', ');
   const pilha = pilhaDe(passos);
-  return [['Na pilha', pilha.filter(p => p.estado !== 'lendo')], ['Em leitura', pilha.filter(p => p.estado === 'lendo')], ['De pé', passos.filter(p => !p.estado)]]
+  return [['No mosaico', pilha.filter(p => p.estado !== 'lendo')], ['Em leitura', pilha.filter(p => p.estado === 'lendo')], ['À espera', passos.filter(p => !p.estado)]]
     .filter(([, ps]) => ps.length).map(([onde, ps]) => `${onde}: ${nomes(ps)}.`).join(' ') || 'Nenhum livro ainda.';
 }
 

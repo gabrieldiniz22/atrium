@@ -1,6 +1,6 @@
 # Atrium
 
-Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, desenha a estante com as lombadas, sugere em que prateleira cada um vai e acompanha trilhas de leitura. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
+Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, mostra a biblioteca em uma sala de três dimensões com a luz da hora, sugere em que prateleira cada um vai e acompanha trilhas de leitura. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
 
 É um site estático: HTML, CSS e módulos JavaScript, sem etapa de montagem. O que está no repositório é o que vai ao ar.
 
@@ -25,7 +25,7 @@ npm run servir    # abre em http://localhost:8080
 
 A câmera só funciona em https ou em localhost.
 
-Há também um percurso da trilha no navegador, em `testes/tela/trilhas.cjs`, que precisa do Playwright.
+Há também dois percursos no navegador, `testes/tela/trilhas.cjs` e `testes/tela/atrio.cjs`, que precisam do Playwright.
 
 ## Como está dividido
 
@@ -38,12 +38,14 @@ Há também um percurso da trilha no navegador, em `testes/tela/trilhas.cjs`, qu
 | `js/busca.js`, `js/leitor.js`, `js/cor.js`, `js/importar.js`, `js/telas/completar.js` | Cadastro, medidas e cor |
 | `js/ordenar.js`, `js/epocas.js`, `js/arrumar.js` | Ordem e plano de arrumação |
 | `js/trilhas.js`, `js/vitrine.js`, `js/telas/trilhas.js`, `js/telas/passo.js`, `js/telas/tabua.js` | Trilhas de leitura |
+| `js/atrio/`, `js/telas/atrio.js`, `js/luz.js` | A sala, o livro na mão, os mosaicos, as capas e os papéis desenhados |
 | `js/sincronizar.js`, `js/copia.js`, `js/qr.js` | Planilha, cópia de segurança e código para ligar outro aparelho |
 | `servidor/Codigo.gs` | O lado da planilha, em Google Apps Script |
 | `sw.js`, `manifest.json`, `js/instalar.js`, `icones/` | Instalação e uso sem internet |
-| `docs/trilha.md` | De onde vieram as escolhas da trilha de leitura |
+| `docs/referencias.md`, `docs/trilha.md` | De onde vieram o visual e as escolhas da trilha de leitura |
+| `ferramentas/mosaicos.cjs` | Desenha as figuras dos mosaicos e calcula as pedras. Só se roda para mudar um desenho |
 | `testes/` | Testes. `planilha-simulada.js` faz o papel do Google |
 
 ## Créditos
 
-Dados dos livros: BrasilAPI, Google Books e Open Library. Letra Archivo (OFL). Leitor html5-qrcode (Apache 2.0).
+Dados dos livros: BrasilAPI, Google Books e Open Library. Letras Junicode, de Peter S. Baker, e Ysabeau, de Christian Thalmann (OFL). Sala com three.js (MIT). Leitor html5-qrcode (Apache 2.0).

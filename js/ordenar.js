@@ -83,7 +83,7 @@ function faixa({ L, C, H }) {
   if (L >= 0.93 && C < 0.045) return BRANCO;
   if (C < (frio && L > 0.36 ? 0.036 : 0.022)) return L >= 0.88 ? BRANCO : CINZA;
   if (H >= 345 || H < 12) return L < 0.48 ? VERMELHO : ROSA;
-  if (H < 40) {
+  if (H < 34) {
     if (L > 0.7 && C < 0.17) return ROSA;
     return H >= 29 && L < 0.55 && C < 0.1 ? LARANJA : VERMELHO;
   }

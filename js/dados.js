@@ -8,6 +8,11 @@ let PREFS = {};
 let canal = null;
 const ouvintes = new Set();
 
+// Uma gravação por vez: cada uma parte do que a anterior deixou. Sem a fila, dois campos do mesmo
+// livro salvos juntos partiriam da mesma versão e um apagaria o outro.
+let fila = Promise.resolve();
+const emOrdem = fn => (...a) => { const vez = fila.then(() => fn(...a)); fila = vez.catch(() => {}); return vez; };
+
 /* ---------- armazenamento ---------- */
 
 /** Guarda em memória: usado nos testes e quando o navegador recusa o IndexedDB. */
@@ -103,7 +108,7 @@ export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].fin
 /** Cria ou altera. Com `id` existente, muda só os campos enviados. Devolve o livro guardado. */
 export async function salvarLivro(dados) { return (await salvarVarios([dados]))[0]; }
 
-export async function salvarVarios(varios) {
+export const salvarVarios = emOrdem(async varios => {
   const agora = Date.now(), novos = [];
   for (const d of varios) {
     const antes = d.id && LIVROS.get(d.id);
@@ -119,7 +124,7 @@ export async function salvarVarios(varios) {
   contar({ livros: novos });
   avisar({ livros: true });
   return novos.map(limpo);
-}
+});
 
 export async function apagarLivro(id) { if (LIVROS.has(id)) await salvarLivro({ id, apagado: true }); }
 export async function restaurarLivro(id) { return LIVROS.has(id) ? salvarLivro({ id, apagado: false }) : null; }
@@ -128,7 +133,7 @@ export async function restaurarLivro(id) { return LIVROS.has(id) ? salvarLivro({
 
 export const biblioteca = () => { const { _pendente, ...b } = BIBLIOTECA; return structuredClone(b); };
 
-export async function salvarBiblioteca(parcial) {
+export const salvarBiblioteca = emOrdem(async parcial => {
   const { id, ...resto } = parcial;
   const b = { ...BIBLIOTECA, ...structuredClone(resto), alteradoEm: Math.max(Date.now(), BIBLIOTECA.alteradoEm + 1), _pendente: true };
   await banco.gravar('kv', [['biblioteca', b]]);
@@ -136,7 +141,7 @@ export async function salvarBiblioteca(parcial) {
   contar({ biblioteca: b });
   avisar({ biblioteca: true });
   return biblioteca();
-}
+});
 
 /** Preferências deste aparelho: não sincronizam. */
 export const preferencia = (chave, padrao = null) => (chave in PREFS ? structuredClone(PREFS[chave]) : padrao);
@@ -155,22 +160,23 @@ export const pendentes = () => ({
 });
 
 /** `enviados`: o mesmo formato de `pendentes()`. Só confirma o que não mudou depois do envio. */
-export async function marcarEnviados(enviados) {
+export const marcarEnviados = emOrdem(async enviados => {
   const pares = [];
   for (const e of enviados.livros || []) {
     const l = LIVROS.get(e.id);
-    if (l && l._pendente && l.alteradoEm === e.alteradoEm) { l._pendente = false; pares.push([l.id, l]); }
+    if (l && l._pendente && l.alteradoEm === e.alteradoEm) pares.push([l.id, { ...l, _pendente: false }]);
   }
-  if (pares.length) { await banco.gravar('livros', pares); contar({ livros: pares.map(p => p[1]) }); }
+  if (pares.length) { await banco.gravar('livros', pares); for (const [id, l] of pares) LIVROS.set(id, l); contar({ livros: pares.map(p => p[1]) }); }
   if (enviados.biblioteca && BIBLIOTECA._pendente && BIBLIOTECA.alteradoEm === enviados.biblioteca.alteradoEm) {
-    BIBLIOTECA._pendente = false;
-    await banco.gravar('kv', [['biblioteca', BIBLIOTECA]]);
-    contar({ biblioteca: BIBLIOTECA });
+    const b = { ...BIBLIOTECA, _pendente: false };
+    await banco.gravar('kv', [['biblioteca', b]]);
+    BIBLIOTECA = b;
+    contar({ biblioteca: b });
   }
-}
+});
 
 /** Junta o que veio de outro aparelho: para cada registro, vale o `alteradoEm` maior. */
-export async function mesclar({ livros: vindos = [], biblioteca: b = null }) {
+export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = null }) => {
   let mudou = false, mudouB = false;
   if (b && b.id) {
     const outra = b.id !== BIBLIOTECA.id, maisNova = (b.alteradoEm || 0) > BIBLIOTECA.alteradoEm;
@@ -203,4 +209,4 @@ export async function mesclar({ livros: vindos = [], biblioteca: b = null }) {
     avisar({ livros: mudou, biblioteca: mudouB, deFora: true });
   }
   return { livros: pares.length };
-}
+});

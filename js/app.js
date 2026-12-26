@@ -40,5 +40,6 @@ addEventListener('hashchange', ir);
 await ir();
 if (!persistente) aviso('Este navegador não está guardando os dados. Use uma janela normal, fora do modo privado.', { tempo: 12000 });
 
+import('./telas/adicionar.js').then(m => m.completarPendentes()).catch(e => console.error('busca', e));
 import('./sincronizar.js').then(m => m.iniciarSincronizacao()).catch(e => console.error('sincronização', e));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.error(e));

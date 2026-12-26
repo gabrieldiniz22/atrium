@@ -88,3 +88,24 @@ test('duas abas abertas: uma não apaga o que a outra escreveu', async () => {
   await D.abrir(banco);
   assert.equal(D.preferencia('servidor'), 'x'); assert.equal(D.preferencia('ordem'), 'cor');
 });
+
+test('campos do mesmo livro salvos ao mesmo tempo não se apagam', async () => {
+  const banco = D.bancoEmMemoria(), gravar = banco.gravar;
+  banco.gravar = async (...a) => { await new Promise(r => setTimeout(r, 5)); return gravar(...a); };
+  await D.abrir(banco);
+  const l = await D.salvarLivro({ titulo: 'x' });
+  await Promise.all([D.salvarLivro({ id: l.id, titulo: 'Metanoia' }), D.salvarLivro({ id: l.id, paginas: 120 }), D.salvarBiblioteca({ nome: 'A' }), D.salvarBiblioteca({ trilhas: ['T'] })]);
+  assert.deepEqual([D.livro(l.id).titulo, D.livro(l.id).paginas, D.biblioteca().nome, D.biblioteca().trilhas], ['Metanoia', 120, 'A', ['T']]);
+});
+
+test('gravação que falha não trava as seguintes nem perde o pendente', async () => {
+  const banco = D.bancoEmMemoria(), gravar = banco.gravar;
+  await D.abrir(banco);
+  const l = await D.salvarLivro({ titulo: 'x' });
+  banco.gravar = async () => { throw new Error('sem espaço'); };
+  await assert.rejects(D.marcarEnviados(D.pendentes()));
+  await assert.rejects(D.salvarLivro({ id: l.id, titulo: 'y' }));
+  banco.gravar = gravar;
+  assert.equal(D.livro(l.id).titulo, 'x'); assert.equal(D.pendentes().livros.length, 1);
+  await D.salvarLivro({ id: l.id, titulo: 'z' }); assert.equal(D.livro(l.id).titulo, 'z');
+});

@@ -5,6 +5,7 @@ let banco = null;
 let LIVROS = new Map();
 let BIBLIOTECA = null;
 let PREFS = {};
+let canal = null;
 const ouvintes = new Set();
 
 /* ---------- armazenamento ---------- */
@@ -45,23 +46,45 @@ function bancoIndexedDB(nome = 'estante') {
 }
 
 /** Abre os dados. Devolve `{persistente}`; falso quando nada será guardado ao fechar. */
-export async function abrir(adaptador) {
+export async function abrir(adaptador, { canal: nomeCanal = adaptador ? null : 'estante' } = {}) {
   if (adaptador) banco = adaptador;
   else {
     try { banco = await bancoIndexedDB(); } catch (e) { console.error('IndexedDB indisponível', e); banco = bancoEmMemoria(); }
   }
   LIVROS = new Map((await banco.lerTudo('livros')).map(r => [r.chave, r.valor]));
   const kv = Object.fromEntries((await banco.lerTudo('kv')).map(r => [r.chave, r.valor]));
-  PREFS = kv.preferencias || {};
+  // uma chave por preferência: duas abas abertas não apagam a preferência uma da outra
+  PREFS = Object.fromEntries(Object.entries(kv).filter(([c]) => c.startsWith('pref:')).map(([c, v]) => [c.slice(5), v]));
   BIBLIOTECA = kv.biblioteca || null;
   if (!BIBLIOTECA) {
     // alteradoEm 0: a biblioteca recém-criada nunca vence a que já existe no servidor
     BIBLIOTECA = { id: novoId(), nome: 'Minha biblioteca', temas: [...TEMAS_INICIAIS], trilhas: [], moveis: [], epocas: {}, alteradoEm: 0 };
     await banco.gravar('kv', [['biblioteca', BIBLIOTECA]]);
   }
+  canal?.close();
+  canal = nomeCanal && globalThis.BroadcastChannel ? new BroadcastChannel(nomeCanal) : null;
+  if (canal) canal.onmessage = e => receberDeOutraAba(e.data);
   if (!adaptador) globalThis.navigator?.storage?.persist?.().catch(() => {});
   return { persistente: banco.persistente };
 }
+
+/* ---------- outras abas abertas ---------- */
+
+// Cada aba lê da própria memória. Sem isto, editar em uma aba apagaria o que foi escrito na outra.
+const contar = o => canal?.postMessage(o);
+function receberDeOutraAba({ livros: ls = [], biblioteca: b, pref }) {
+  let mudou = false;
+  for (const l of ls) {
+    const meu = LIVROS.get(l.id);
+    if (meu && meu.alteradoEm > l.alteradoEm) continue;
+    LIVROS.set(l.id, l); mudou = true;
+  }
+  const mudouB = !!b && (b.id !== BIBLIOTECA.id || b.alteradoEm >= BIBLIOTECA.alteradoEm);
+  if (mudouB) BIBLIOTECA = b;
+  if (pref) PREFS = { ...PREFS, [pref.chave]: pref.valor };
+  if (mudou || mudouB) avisar({ livros: mudou, biblioteca: mudouB, deFora: true });
+}
+export function fechar() { canal?.close(); canal = null; }
 
 /* ---------- avisos de mudança ---------- */
 
@@ -93,6 +116,7 @@ export async function salvarVarios(varios) {
   }
   await banco.gravar('livros', novos.map(l => [l.id, l]));
   for (const l of novos) LIVROS.set(l.id, l);
+  contar({ livros: novos });
   avisar({ livros: true });
   return novos.map(limpo);
 }
@@ -109,6 +133,7 @@ export async function salvarBiblioteca(parcial) {
   const b = { ...BIBLIOTECA, ...structuredClone(resto), alteradoEm: Math.max(Date.now(), BIBLIOTECA.alteradoEm + 1), _pendente: true };
   await banco.gravar('kv', [['biblioteca', b]]);
   BIBLIOTECA = b;
+  contar({ biblioteca: b });
   avisar({ biblioteca: true });
   return biblioteca();
 }
@@ -117,7 +142,8 @@ export async function salvarBiblioteca(parcial) {
 export const preferencia = (chave, padrao = null) => (chave in PREFS ? structuredClone(PREFS[chave]) : padrao);
 export async function salvarPreferencia(chave, valor) {
   PREFS = { ...PREFS, [chave]: structuredClone(valor) };
-  await banco.gravar('kv', [['preferencias', PREFS]]);
+  await banco.gravar('kv', [['pref:' + chave, PREFS[chave]]]);
+  contar({ pref: { chave, valor: PREFS[chave] } });
 }
 
 /* ---------- para a sincronização ---------- */
@@ -135,10 +161,11 @@ export async function marcarEnviados(enviados) {
     const l = LIVROS.get(e.id);
     if (l && l._pendente && l.alteradoEm === e.alteradoEm) { l._pendente = false; pares.push([l.id, l]); }
   }
-  if (pares.length) await banco.gravar('livros', pares);
+  if (pares.length) { await banco.gravar('livros', pares); contar({ livros: pares.map(p => p[1]) }); }
   if (enviados.biblioteca && BIBLIOTECA._pendente && BIBLIOTECA.alteradoEm === enviados.biblioteca.alteradoEm) {
     BIBLIOTECA._pendente = false;
     await banco.gravar('kv', [['biblioteca', BIBLIOTECA]]);
+    contar({ biblioteca: BIBLIOTECA });
   }
 }
 
@@ -171,6 +198,9 @@ export async function mesclar({ livros: vindos = [], biblioteca: b = null }) {
     for (const [id, l] of pares) LIVROS.set(id, l);
     mudou = true;
   }
-  if (mudou || mudouB) avisar({ livros: mudou, biblioteca: mudouB, deFora: true });
+  if (mudou || mudouB) {
+    contar({ livros: pares.map(p => p[1]), biblioteca: mudouB ? BIBLIOTECA : undefined });
+    avisar({ livros: mudou, biblioteca: mudouB, deFora: true });
+  }
   return { livros: pares.length };
 }

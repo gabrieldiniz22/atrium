@@ -73,3 +73,18 @@ test('segundo aparelho adota a biblioteca do servidor', async () => {
   assert.equal(D.livros()[0].bibliotecaId, 'servidor');
   assert.equal(D.pendentes().livros.length, 1);
 });
+
+test('duas abas abertas: uma não apaga o que a outra escreveu', async () => {
+  const banco = D.bancoEmMemoria(), canal = 'teste-abas';
+  const A = await import('../js/dados.js?aba=a'), B = await import('../js/dados.js?aba=b');
+  await A.abrir(banco, { canal }); await B.abrir(banco, { canal });
+  const espera = () => new Promise(r => setTimeout(r, 30));
+  const l = await A.salvarLivro({ titulo: 'Confissões' }); await espera();
+  await A.salvarLivro({ id: l.id, notas: 'emprestado' }); await espera();
+  await B.salvarLivro({ id: l.id, tema: 'Filosofia' }); await espera();
+  assert.equal(A.livro(l.id).notas, 'emprestado'); assert.equal(A.livro(l.id).tema, 'Filosofia');
+  await A.salvarPreferencia('servidor', 'x'); await B.salvarPreferencia('ordem', 'cor');
+  A.fechar(); B.fechar();
+  await D.abrir(banco);
+  assert.equal(D.preferencia('servidor'), 'x'); assert.equal(D.preferencia('ordem'), 'cor');
+});

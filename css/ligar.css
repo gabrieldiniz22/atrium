@@ -1,0 +1,6 @@
+body.li { display: block; }
+.li main { max-width: 720px; margin: 0 auto; padding: 24px var(--margem) 64px; display: grid; gap: 14px; }
+.li h2 { margin-top: 18px; }
+.li ol { margin: 0; padding-left: 24px; display: grid; gap: 10px; }
+.li li button { margin-top: 8px; }
+.li #endereco { overflow-wrap: anywhere; }

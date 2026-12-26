@@ -400,7 +400,7 @@ export async function completarLivro(id, { fetch, temas = [], lerCor = corDaImag
       const l = livroGuardado(id);
       // com título escrito pela pessoa e nenhuma base para consultar, não há mais o que completar
       const buscar = estado === 'semRede' || !l?.titulo;
-      return !l || l.buscar === buscar ? l : salvarLivro({ id, buscar });
+      return !l || l.buscar === buscar ? l : salvarLivro({ id, buscar }, { automatico: true });
     });
     if (livro?.capa && estado === 'desconhecido') livro = await colorir(livro, lerCor); // escolhido por título: a capa já veio
     return { estado: livro ? estado : 'sumiu', livro, falhas };
@@ -413,10 +413,10 @@ export async function completarLivro(id, { fetch, temas = [], lerCor = corDaImag
     const intocado = !(l.titulo || l.autores.length || l.tema || l.status || l.uso || l.trilha || l.notas || l.local || l.cor);
     const par = juntar && intocado && mesmoLivro(dados, livros().filter(x => x.id !== id && !x.isbn));
     if (par) {
-      const [livro] = await salvarVarios([{ id: par.id, ...soVazios(par, dados), buscar: false }, { id, apagado: true }]);
+      const [livro] = await salvarVarios([{ id: par.id, ...soVazios(par, dados), buscar: false }, { id, apagado: true }], { automatico: true });
       return { estado: 'juntado', livro, antes: par };
     }
-    return { estado: 'pronto', livro: await salvarLivro({ id, ...soVazios(l, dados), buscar: false }) };
+    return { estado: 'pronto', livro: await salvarLivro({ id, ...soVazios(l, dados), buscar: false }, { automatico: true }) };
   });
   if (resultado.livro) resultado.livro = await colorir(resultado.livro, lerCor) || resultado.livro;
   return resultado;
@@ -435,6 +435,6 @@ export async function colorir(livro, lerCor = corDaImagem) {
   return emFila(async () => {
     const l = livroGuardado(livro.id);
     if (!l || l.cor) return l;
-    return salvarLivro({ id: l.id, cor, corOrigem: 'capa', ...(capa && !l.capa ? { capa } : {}) });
+    return salvarLivro({ id: l.id, cor, corOrigem: 'capa', ...(capa && !l.capa ? { capa } : {}) }, { automatico: true });
   });
 }

@@ -1,4 +1,4 @@
-# Estante
+# Atrium
 
 Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, desenha a estante com as lombadas e sugere em que prateleira cada um vai. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
 
@@ -6,13 +6,13 @@ Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. C
 
 ## Publicar
 
-No GitHub, em Settings > Pages, escolha Deploy from a branch, o ramo `main` e a pasta `/ (root)`. Em um ou dois minutos o app abre em `https://SEU-USUARIO.github.io/estante/`.
+No GitHub, em Settings > Pages, escolha Deploy from a branch, o ramo `main` e a pasta `/ (root)`. Em um ou dois minutos o app abre em `https://SEU-USUARIO.github.io/atrium/`.
 
-Depois de mudar qualquer arquivo do app, suba a `VERSAO` em `sw.js`. Sem isso, os aparelhos que já instalaram continuam na versão antiga.
+Depois de mudar qualquer arquivo do app, execute `npm run versao`. Sem isso, os aparelhos que já instalaram continuam na versão antiga, e os testes acusam.
 
 ## Ligar a planilha
 
-Sem planilha, os livros ficam só no aparelho. Para ter os mesmos no celular e no computador, siga [servidor/LEIA-ME.md](servidor/LEIA-ME.md). A chave e o endereço do servidor ficam só nos seus aparelhos e nunca entram neste repositório, que é público.
+Sem planilha, os livros ficam só no aparelho. Para ter os mesmos no celular e no computador, siga o passo a passo em `ligar.html`, aberto pelo próprio app, ou [servidor/LEIA-ME.md](servidor/LEIA-ME.md). A chave e o endereço do servidor ficam só nos seus aparelhos e nunca entram neste repositório, que é público.
 
 ## Conferir
 

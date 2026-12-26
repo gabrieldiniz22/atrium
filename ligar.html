@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ligar a planilha | Atrium</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/ligar.css">
+</head>
+<body class="li">
+<main>
+<p><a href="./#ajustes">Voltar aos Ajustes</a></p>
+<h1>Ligar o Atrium a uma planilha</h1>
+<p>A planilha deixa o celular e o computador iguais. Ela fica na sua conta do Google, não custa nada e você monta uma vez só. Reserve uns 10 minutos, no computador.</p>
+<p>O Google muda o nome dos botões de vez em quando. Onde isso é comum, o texto diz o que procurar.</p>
+
+<h2>1. Criar a planilha</h2>
+<ol>
+<li>Abra <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> com a sua conta pessoal do Google. Conta de empresa pode bloquear o passo 4.</li>
+<li>Dê o nome que quiser, como "Atrium".</li>
+</ol>
+
+<h2>2. Colar o servidor</h2>
+<ol>
+<li>Na planilha, abra o menu Extensões e escolha Apps Script. Abre uma aba nova com um editor.</li>
+<li>Apague o que estiver escrito ali.</li>
+<li>Copie o código aqui e cole no editor.<br><button type="button" class="principal" id="copiar">Copiar o código do servidor</button> <span id="copiado" role="status"></span></li>
+<li>Salve com Ctrl+S. No Mac, Cmd+S.</li>
+</ol>
+
+<h2>3. Executar e autorizar</h2>
+<ol>
+<li>No alto do editor há uma lista com nomes de funções. Escolha <b>configurar</b> e clique em Executar.</li>
+<li>O Google pede autorização. Clique em Revisar permissões e escolha a sua conta.</li>
+<li>Aparece um aviso de que o app não foi verificado. É o esperado: ele é seu e só você o usa. Procure Avançado e depois Acessar o projeto, com "não seguro" ao lado.</li>
+<li>Clique em Permitir. Se aparecerem caixas para marcar, marque todas.</li>
+<li>Volte à planilha. Ela agora tem as abas Livros e Bibliotecas.</li>
+</ol>
+
+<h2>4. Publicar o servidor</h2>
+<ol>
+<li>No editor, clique em Implantar e escolha Nova implantação.</li>
+<li>Na engrenagem ao lado de "Selecione o tipo", escolha App da Web.</li>
+<li>Em Executar como, escolha Eu.</li>
+<li>Em Quem pode acessar, escolha Qualquer pessoa. Não serve "Qualquer pessoa com uma Conta do Google".</li>
+<li>Clique em Implantar e copie o endereço de App da Web. Ele termina em /exec.</li>
+</ol>
+<p>"Qualquer pessoa" é seguro aqui porque o servidor só responde a quem manda a chave: sem ela, ele não mostra nem muda nada.</p>
+
+<h2>5. Pegar o link de conexão</h2>
+<ol>
+<li>Volte à planilha e recarregue a página. Um menu chamado Atrium aparece no alto, depois de Ajuda. Pode demorar alguns segundos.</li>
+<li>Abra Atrium e escolha Link de conexão.</li>
+<li>Cole o endereço que você copiou no passo 4. Na pergunta seguinte, cole este: <b id="endereco"></b></li>
+<li>Uma janela mostra o link. Copie e abra neste computador. O Atrium pergunta se pode conectar.</li>
+</ol>
+
+<h2>6. Ligar o celular</h2>
+<ol>
+<li>No computador, abra o Atrium em Ajustes e escolha Conectar outro aparelho.</li>
+<li>No Android, aponte a câmera para o código que aparece e toque no endereço.</li>
+<li>No iPhone, abra o Atrium no Safari, toque em Compartilhar, escolha Adicionar à Tela de Início e abra pelo ícone novo. Mande o link para você mesmo e cole em Ajustes, Conectar. O app da tela inicial guarda os dados separado do Safari.</li>
+</ol>
+<p>Se algo não funcionar, o <a href="https://github.com/gabrieldiniz22/atrium/blob/main/servidor/LEIA-ME.md">texto completo</a> tem uma tabela de problemas e soluções, e explica como atualizar o servidor.</p>
+</main>
+<script type="module" src="js/ligar.js"></script>
+</body>
+</html>

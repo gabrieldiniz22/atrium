@@ -1,5 +1,5 @@
 /**
- * Estante, lado da planilha. Cole este arquivo inteiro em Extensões > Apps Script.
+ * Atrium, lado da planilha. Cole este arquivo inteiro em Extensões > Apps Script.
  * O passo a passo está em servidor/LEIA-ME.md.
  *
  * Aba "Bibliotecas": uma linha por biblioteca, com o resumo da chave (nunca a chave).
@@ -42,7 +42,7 @@ var STATUS = { quero: 'Quero ler', lendo: 'Lendo', lido: 'Lido' };
 /* ---------- entrada pela internet ---------- */
 
 function doGet() {
-  return ContentService.createTextOutput('Servidor da Estante no ar.');
+  return ContentService.createTextOutput('Servidor do Atrium no ar.');
 }
 
 /** O corpo vem como text/plain com JSON: assim o navegador não faz a consulta prévia que o Apps Script não responde. */
@@ -73,7 +73,7 @@ function atender_(e) {
   return comTrava_(function () {
     var bib = acharPorChave_(planilha, p.chave);   // de novo, agora sem ninguém gravando ao mesmo tempo
     if (!bib) return falha_('CHAVE_INVALIDA');
-    return sincronizar_(planilha, bib, Number(p.desde) || 0, livros, p.biblioteca);
+    return sincronizar_(planilha, bib, Number(p.desde) || 0, livros, p.biblioteca, p.juntar === true);
   }) || falha_('OCUPADO');
 }
 
@@ -90,15 +90,19 @@ function comTrava_(fn) {
 
 /* ---------- sincronização ---------- */
 
-function sincronizar_(planilha, bib, desde, vindos, bibVinda) {
+// `juntar`: o aparelho sabe juntar duas edições. O que mudou aqui depois de `desde` ele ainda não viu, então nada é
+// gravado por cima: volta em `conflitos`, com a versão daqui na resposta, e o aparelho manda de novo já junto.
+function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar) {
   var aba = planilha.getSheetByName(ABA_LIVROS);
   var tecnicas = lerTecnicas_(aba);
   var carimbo = ultimoCarimbo_(planilha, tecnicas);
-  var inicial = carimbo, recusados = [];
+  var inicial = carimbo, recusados = [], conflitos = [];
 
   // biblioteca: vale a de alteradoEm maior. Id diferente é aparelho que ainda não baixou esta biblioteca.
   var devolverBib = bib.recebidoEm > desde;
-  if (bibVinda && typeof bibVinda === 'object') {
+  var bibEmConflito = juntar && bibVinda && bibVinda.id === bib.id && bib.dados && bib.recebidoEm > desde && !mesmoConteudo_(bib.dados, bibVinda);
+  if (bibEmConflito) conflitos.push(bib.id);
+  else if (bibVinda && typeof bibVinda === 'object') {
     var novaBib = bibVinda.id === bib.id ? escolher_(bib.dados, bib.alteradoEm, bibVinda) : null;
     if (novaBib) {
       var jsonBib = JSON.stringify(novaBib);
@@ -133,6 +137,7 @@ function sincronizar_(planilha, bib, desde, vindos, bibVinda) {
   var moveis = moveisDe_(bib.dados), mudancas = [], jaTem = Object.create(null), perdeu = Object.create(null);
   ids.forEach(function (id) {
     var v = candidatos[id], t = linhaDe[id];
+    if (juntar && t && t.recebidoEm > desde && t.alteradoEm !== Number(v.alteradoEm)) { conflitos.push(id); return; }
     var fica = t ? escolher_(guardados[id], t.alteradoEm, v) : v;
     if (!fica) {
       if (t.alteradoEm > Number(v.alteradoEm)) perdeu[id] = true; else jaTem[id] = true;
@@ -167,7 +172,8 @@ function sincronizar_(planilha, bib, desde, vindos, bibVinda) {
     biblioteca: devolverBib ? paraOApp_(bib) : null,
     livros: livros,
     mais: mais,
-    recusados: recusados
+    recusados: recusados,
+    conflitos: conflitos
   };
 }
 
@@ -376,6 +382,12 @@ function configurar() {
 
 /** Cria uma biblioteca com chave própria. A chave aparece aqui uma vez; a planilha guarda só o resumo. */
 function criarBiblioteca(nome) {
+  var feita = criarBiblioteca_(nome);
+  console.log('Biblioteca: ' + feita.nome + '\nChave (não será mostrada de novo): ' + feita.chave);
+  return feita;
+}
+
+function criarBiblioteca_(nome) {
   var planilha = planilha_();
   if (!planilha.getSheetByName(ABA_BIBLIOTECAS)) throw new Error('Execute configurar primeiro.');
   var feita = comTrava_(function () {
@@ -387,12 +399,18 @@ function criarBiblioteca(nome) {
     return { id: b.id, nome: b.nome, chave: nova.chave };
   });
   if (!feita) throw new Error('A planilha está ocupada. Tente de novo em um minuto.');
-  console.log('Biblioteca: ' + feita.nome + '\nChave (não será mostrada de novo): ' + feita.chave);
   return feita;
 }
 
 /** Troca a chave de uma biblioteca (pelo nome ou id). A chave antiga para de funcionar na hora. */
 function trocarChave(nomeOuId) {
+  var feita = trocarChave_(nomeOuId);
+  console.log('Biblioteca: ' + feita.nome + '\nChave nova (não será mostrada de novo): ' + feita.chave);
+  return feita;
+}
+
+// o menu usa as que terminam em _: a chave aparece na janela e não fica no registro
+function trocarChave_(nomeOuId) {
   var planilha = planilha_();
   var feita = comTrava_(function () {
     var todas = lerBibliotecas_(planilha);
@@ -407,7 +425,6 @@ function trocarChave(nomeOuId) {
     return { id: b.id, nome: b.nome, chave: nova.chave };
   });
   if (!feita) throw new Error('A planilha está ocupada. Tente de novo em um minuto.');
-  console.log('Biblioteca: ' + feita.nome + '\nChave nova (não será mostrada de novo): ' + feita.chave);
   return feita;
 }
 
@@ -447,7 +464,7 @@ function prepararAba_(planilha, nome, colunas) {
 /* ---------- menu da planilha ---------- */
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Estante')
+  SpreadsheetApp.getUi().createMenu('Atrium')
     .addItem('Link de conexão', 'menuLink')
     .addItem('Trocar a chave', 'menuTrocarChave')
     .addItem('Criar outra biblioteca', 'menuCriarBiblioteca')
@@ -459,7 +476,7 @@ function onOpen() {
 
 function menuConfigurar() {
   configurar();
-  SpreadsheetApp.getUi().alert('As abas estão prontas. Se ainda não publicou o servidor, siga o LEIA-ME a partir de "Publicar". Depois use Estante > Link de conexão.');
+  SpreadsheetApp.getUi().alert('As abas estão prontas. Se ainda não publicou o servidor, siga o LEIA-ME a partir de "Publicar". Depois use Atrium > Link de conexão.');
 }
 
 function menuLink() {
@@ -469,12 +486,12 @@ function menuLink() {
   var semUso = todas.filter(function (b) { return !b.dados; });
   if (!semUso.length) {
     ui.alert('A planilha não guarda a chave',
-      'Para ligar mais um aparelho, abra a Estante em um que já está ligado e use Ajustes > Conectar outro aparelho.\n\n'
-      + 'Se nenhum está ligado, ou se a chave caiu em mãos erradas, use Estante > Trocar a chave.', ui.ButtonSet.OK);
+      'Para ligar mais um aparelho, abra o Atrium em um que já está ligado e use Ajustes > Conectar outro aparelho.\n\n'
+      + 'Se nenhum está ligado, ou se a chave caiu em mãos erradas, use Atrium > Trocar a chave.', ui.ButtonSet.OK);
     return;
   }
   // ninguém usou esta biblioteca ainda, então uma chave nova não desliga ninguém
-  if (pedirEnderecos_(ui, false)) mostrarLink_(ui, trocarChave(semUso[semUso.length - 1].id));
+  if (pedirEnderecos_(ui, false)) mostrarLink_(ui, trocarChave_(semUso[semUso.length - 1].id));
 }
 
 function menuTrocarChave() {
@@ -482,7 +499,7 @@ function menuTrocarChave() {
   if (!b) return;
   var r = ui.alert('Trocar a chave de "' + b.nome + '"',
     'A chave atual para de funcionar agora. Cada aparelho precisa abrir o link novo para voltar a sincronizar. Nenhum livro se perde.', ui.ButtonSet.OK_CANCEL);
-  if (r === ui.Button.OK && pedirEnderecos_(ui, false)) mostrarLink_(ui, trocarChave(b.id));
+  if (r === ui.Button.OK && pedirEnderecos_(ui, false)) mostrarLink_(ui, trocarChave_(b.id));
 }
 
 function menuCriarBiblioteca() {
@@ -490,14 +507,14 @@ function menuCriarBiblioteca() {
   var r = ui.prompt('Criar outra biblioteca', 'Ela tem livros e chave separados. Nome:', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK || !texto_(r.getResponseText())) return;
   if (!lerBibliotecas_(planilha_()).length) configurar();
-  if (pedirEnderecos_(ui, false)) mostrarLink_(ui, criarBiblioteca(r.getResponseText()));
+  if (pedirEnderecos_(ui, false)) mostrarLink_(ui, criarBiblioteca_(r.getResponseText()));
 }
 
 function menuEnderecos() { pedirEnderecos_(SpreadsheetApp.getUi(), true); }
 
 function escolherBiblioteca_(ui) {
   var todas = lerBibliotecas_(planilha_());
-  if (todas.length < 2) { if (!todas.length) ui.alert('Use Estante > Configurar primeiro.'); return todas[0] || null; }
+  if (todas.length < 2) { if (!todas.length) ui.alert('Use Atrium > Configurar primeiro.'); return todas[0] || null; }
   var r = ui.prompt('Qual biblioteca?', todas.map(function (b, i) { return (i + 1) + '. ' + b.nome; }).join('\n') + '\n\nDigite o número:', ui.ButtonSet.OK_CANCEL);
   return (r.getSelectedButton() === ui.Button.OK && todas[Number(r.getResponseText()) - 1]) || null;
 }
@@ -507,7 +524,7 @@ function pedirEnderecos_(ui, deNovo) {
   var guarda = PropertiesService.getScriptProperties();
   var pedidos = [
     { nome: 'servidor', titulo: 'Endereço do servidor', texto: 'Cole o endereço que o Google mostrou ao implantar. Ele termina em /exec.', limpar: enderecoDoServidor_ },
-    { nome: 'app', titulo: 'Endereço da Estante', texto: 'Cole o endereço do app, como aparece no navegador quando você abre a Estante.', limpar: enderecoDoApp_, padrao: ENDERECO_DO_APP }
+    { nome: 'app', titulo: 'Endereço do Atrium', texto: 'Cole o endereço do app, como aparece no navegador quando você abre o Atrium.', limpar: enderecoDoApp_, padrao: ENDERECO_DO_APP }
   ];
   for (var i = 0; i < pedidos.length; i++) {
     var p = pedidos[i], atual = guarda.getProperty(p.nome) || p.padrao || '';

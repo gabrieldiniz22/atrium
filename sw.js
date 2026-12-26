@@ -1,21 +1,21 @@
-/* A Estante abre sem internet.
+/* O Atrium abre sem internet.
    - A página: rede primeiro, com até 3 segundos de espera; sem resposta, a última guardada.
    - Os demais arquivos do app: do aparelho; se faltar algum, da rede, e fica guardado.
    - Outros endereços (planilha, bases de livros, capas) nunca passam por aqui nem ficam guardados.
-   Mudou qualquer arquivo do app? Suba a VERSAO: é isso que faz os aparelhos baixarem tudo de novo.
+   Mudou qualquer arquivo do app? Execute `npm run versao`: é a VERSAO nova que faz os aparelhos baixarem tudo de novo.
    Arquivo novo entra em ARQUIVOS; testes/sincronizacao.test.js confere. */
 'use strict';
-const VERSAO = '1';
+const VERSAO = 'c01c5b47e3';
 const ARQUIVOS = [
   './',
   './manifest.json',
-  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css',
+  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css', './css/ligar.css',
   './fontes/archivo-latin-wdth-normal.woff2',
   './icones/icone.svg', './icones/apple-touch-icon.png', './icones/icone-192.png', './icones/icone-512.png', './icones/icone-mascara-512.png',
   './js/app.js', './js/modelo.js', './js/dados.js', './js/ui.js',
   './js/busca.js', './js/leitor.js', './js/cor.js', './js/importar.js',
   './js/ordenar.js', './js/epocas.js', './js/arrumar.js',
-  './js/sincronizar.js', './js/copia.js', './js/instalar.js', './js/qr.js',
+  './js/sincronizar.js', './js/copia.js', './js/instalar.js', './js/qr.js', './js/ligar.js',
   './js/telas/estante.js', './js/telas/adicionar.js', './js/telas/ficha.js', './js/telas/arrumar.js', './js/telas/ajustes.js',
   './vendor/html5-qrcode.min.js',
 ];
@@ -28,10 +28,11 @@ const ESPERA_PAGINA = 3000;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CAIXA);
-    // um por um: um arquivo que falte não impede os outros. `reload` não aceita cópia velha do navegador.
-    await Promise.all(ARQUIVOS.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => console.warn('não guardei', u))));
+    // tudo ou nada: com sinal ruim a instalação falha, a versão que já está no aparelho continua inteira
+    // e o navegador tenta de novo depois. `reload` não aceita cópia velha do navegador.
+    await c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })));
+    await self.skipWaiting();
   })());
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {

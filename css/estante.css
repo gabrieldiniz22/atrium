@@ -98,7 +98,7 @@
 /* ---------- lista ---------- */
 .es-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .es-amostra { --cor: var(--es-cru); display: inline-block; flex: none; width: 7px; height: 26px; border-radius: 1px 1px 0 0; background: var(--cor); box-shadow: inset 0 0 0 1px rgb(var(--sombra) / .22); }
-.es-abre { min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; justify-content: start; overflow-wrap: anywhere; }
+.es-abre { min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; justify-content: start; overflow-wrap: anywhere; }
 .es-abre:hover { text-decoration: underline; text-underline-offset: 3px; }
 .es-fraco { color: var(--tinta-2); }
 .es-lista h2 { font-size: 18px; margin: 22px 0 4px; }

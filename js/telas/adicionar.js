@@ -80,8 +80,11 @@ export async function completarPendentes({ todos = false, fetch, lerCor } = {}) 
 
 /** Cadastra um livro escolhido na busca por título ou escrito à mão. */
 async function cadastrarDados(dados) {
-  if (dados.isbn && livroPorISBN(dados.isbn)) return { livro: livroPorISBN(dados.isbn), novo: false };
-  const l = await emFila(() => salvarLivro({ ...comTema(dados, biblioteca().temas), buscar: !!dados.isbn }));
+  const { livro: l, novo } = await emFila(async () => {
+    const ja = dados.isbn && livroPorISBN(dados.isbn);
+    return ja ? { livro: ja, novo: false } : { livro: await salvarLivro({ ...comTema(dados, biblioteca().temas), buscar: !!dados.isbn }), novo: true };
+  });
+  if (!novo) return { livro: l, novo };
   anotar(l.id, 'pronto');
   if (l.isbn) buscarDados(l.id); else if (l.capa) colorir(l).catch(e => console.error(e));
   return { livro: l, novo: true };
@@ -144,7 +147,7 @@ export function montar(el) {
     areaCamera.classList.add('aberta');
     if (noCelular) areaCamera.after(secaoLidos); // quem está lendo em sequência precisa ver o livro entrar
     // com uma ficha aberta por cima, a leitura não vale: a pessoa não veria o livro entrar
-    leitor = iniciarLeitor(visor, isbn => (document.querySelector('dialog[open]') ? false : void lido(isbn).catch(falhou)));
+    leitor = iniciarLeitor(visor, isbn => (document.querySelector('dialog[open]') ? false : lido(isbn).catch(e => { falhou(e); throw e; })));
   }
   function fecharCamera() {
     cameraAberta = false;

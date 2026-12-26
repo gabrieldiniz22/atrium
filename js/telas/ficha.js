@@ -3,6 +3,7 @@ import { h, icone, aviso, abrirFolha, campo } from '../ui.js';
 import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { livro as lerLivro, livros, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, aoMudar } from '../dados.js';
 import { completarLivro, desconhecido, emFila } from '../busca.js';
+import { descreverLocal } from '../arrumar.js';
 import { corDaImagem, CORES_COMUNS } from '../cor.js';
 
 const cm = n => (n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
@@ -47,14 +48,16 @@ export function abrirFicha(id) {
   async function guardar(mudanca) {
     try {
       const novo = await emFila(() => (lerLivro(id) ? salvarLivro({ id, ...mudanca }) : null));
-      if (!novo) return;
+      if (!novo) return false;
       guardado.textContent = 'Guardado';
       clearTimeout(relogio);
       relogio = setTimeout(() => { guardado.textContent = ''; }, 2000);
+      return true;
     } catch (e) {
       console.error(e);
       guardado.textContent = 'Não guardou';
       aviso('Não foi possível guardar. Veja se há espaço livre no aparelho e tente de novo.');
+      return false;
     }
   }
 
@@ -84,7 +87,8 @@ export function abrirFicha(id) {
       }
       sujo = false; pendentes.delete(salvar);
       explicar();
-      if (gravar) await gravar(valor); else await guardar({ [nome]: valor, ...(extra?.(valor) || {}) });
+      const foi = await (gravar ? gravar(valor) : guardar({ [nome]: valor, ...(extra?.(valor) || {}) }));
+      if (!foi && !fechada && !sujo) { sujo = true; pendentes.add(salvar); } // tenta de novo na próxima mudança ou ao fechar
     };
     c.addEventListener('input', () => {
       sujo = true; pendentes.add(salvar);
@@ -210,8 +214,7 @@ export function abrirFicha(id) {
       if (!arquivo) return;
       const cor = await corDaImagem(arquivo);
       if (!cor) { aviso('Não deu para ler a cor desta foto. Tire outra, com a lombada no meio e boa luz.'); return; }
-      await guardar({ cor, corOrigem: 'lombada' });
-      aviso('Cor tirada da foto. A foto não foi guardada.');
+      if (await guardar({ cor, corOrigem: 'lombada' })) aviso('Cor tirada da foto. A foto não foi guardada.');
     },
   });
   const origem = h('small', {});
@@ -234,7 +237,7 @@ export function abrirFicha(id) {
     const antes = atual;
     const r = await completarLivro(id, { temas: biblioteca().temas, juntar: false }).catch(e => { console.error(e); return { estado: 'semRede' }; });
     for (const b of buscas) { b.disabled = false; b.textContent = 'Buscar dados pelo ISBN'; }
-    if (r.estado === 'pronto') aviso(['titulo', 'autores', 'paginas', 'altura', 'espessura', 'editora', 'capa', 'cor'].some(c => String(antes[c] ?? '') !== String(r.livro[c] ?? '')) ? 'Dados completados. O que você escreveu não mudou.' : 'As bases não têm nada além do que já está aqui.');
+    if (r.estado === 'pronto') aviso(['titulo', 'subtitulo', 'autores', 'editora', 'idioma', 'ano', 'paginas', 'altura', 'largura', 'espessura', 'capa', 'cor', 'tema'].some(c => String(antes[c] ?? '') !== String(r.livro[c] ?? '')) ? 'Dados completados. O que você escreveu não mudou.' : 'As bases não têm nada além do que já está aqui.');
     else if (r.estado === 'desconhecido') aviso('Nenhuma base conhece este ISBN. Preencha à mão.');
     else if (r.estado === 'semRede') aviso('As bases não responderam. Verifique a internet e tente de novo.');
   }
@@ -260,6 +263,7 @@ export function abrirFicha(id) {
   const apagar = async () => {
     await Promise.all([...pendentes].map(f => f()));
     const nome = semTitulo(atual);
+    parar();
     await emFila(() => apagarLivro(id));
     folha.fechar();
     aviso(nome + ' saiu da estante.', { acao: { texto: 'Desfazer', fn: () => emFila(() => restaurarLivro(id)) } });
@@ -314,12 +318,18 @@ export function abrirFicha(id) {
 
   const parar = aoMudar(() => {
     const novo = lerLivro(id);
-    if (!novo) { folha.fechar(); return; }
+    if (!novo) { folha.fechar(); aviso('Este livro saiu da estante: foi apagado em outro aparelho ou se juntou a uma anotação que já existia.', { tempo: 7000 }); return; }
     atual = novo;
     titulo.textContent = semTitulo(atual);
     for (const p of partes) p();
   });
-  const folha = abrirFolha(semTitulo(atual), conteudo, { aoFechar: () => { fechada = true; parar(); for (const f of [...pendentes]) f(); } });
+  const folha = abrirFolha(semTitulo(atual), conteudo, { aoFechar: () => {
+    fechada = true; parar(); escoar();
+    document.removeEventListener('visibilitychange', escoar); removeEventListener('pagehide', escoar);
+  } });
+  // quem escreve e já sai do app não espera a pausa de guardar
+  const escoar = () => { for (const f of [...pendentes]) f(); };
+  document.addEventListener('visibilitychange', escoar); addEventListener('pagehide', escoar);
   folha.el.classList.add('fi-ficha');
   const titulo = folha.el.querySelector('header h2');
   titulo.after(guardado);
@@ -330,6 +340,6 @@ export function abrirFicha(id) {
 /** Móvel, prateleira e posição, contando a partir de 1. */
 export function onde(l) {
   const movel = l.local && biblioteca().moveis.find(m => m.id === l.local.movelId);
-  if (!movel) return null;
+  if (!descreverLocal(l.local, biblioteca().moveis)) return null; // o móvel ou a prateleira não existe mais
   return h('p', { class: 'fi-onde' }, h('strong', {}, movel.nome), h('br'), `Prateleira ${l.local.prateleira + 1} de cima para baixo, livro ${l.local.posicao + 1} da esquerda para a direita`);
 }

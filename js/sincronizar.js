@@ -18,9 +18,9 @@ const ERROS = {
   GOOGLE: { insistir: true, texto: 'O Google não respondeu direito. Vou tentar de novo em instantes.' },
   FALHA: { insistir: true, texto: 'O servidor encontrou um problema na planilha. Vou tentar de novo. Se continuar, veja Execuções no Apps Script.' },
   APARELHO: { insistir: true, texto: 'Não consegui guardar neste aparelho. Feche e abra o app. Se continuar, libere espaço.' },
-  RESPOSTA: { texto: 'O endereço respondeu, mas não é o servidor da Estante. Confira se a implantação dá acesso a qualquer pessoa e conecte de novo.' },
+  RESPOSTA: { texto: 'O endereço respondeu, mas não é o servidor do Atrium. Confira se a implantação dá acesso a qualquer pessoa e conecte de novo.' },
   CHAVE_INVALIDA: { texto: 'A planilha não aceitou a chave. Ela pode ter sido trocada: abra o link de conexão novo neste aparelho.' },
-  NAO_CONFIGURADO: { texto: 'A planilha ainda não está pronta. Nela, use o menu Estante > Configurar.' },
+  NAO_CONFIGURADO: { texto: 'A planilha ainda não está pronta. Nela, use o menu Atrium > Configurar.' },
 };
 const PADRAO = { texto: 'O servidor não entendeu o pedido. Publique a versão nova de Codigo.gs na planilha e tente de novo.' };
 
@@ -68,10 +68,11 @@ export function validarConexao({ url, chave }) {
 }
 
 /** Confere o endereço e a chave com o servidor e só então guarda. Se falhar, a conexão que havia continua valendo. */
-export async function conectar(dados, { fetch = globalThis.fetch } = {}) {
+export async function conectar(dados, { fetch = globalThis.fetch, seguir = () => true } = {}) {
   const nova = validarConexao(dados);
   // `desde` lá na frente: o servidor confirma a chave sem mandar livro nenhum
   await pedir(nova, { desde: Number.MAX_SAFE_INTEGER, livros: [], biblioteca: null }, fetch);
+  if (!seguir()) return situacao();   // a pessoa cancelou enquanto o servidor respondia
   geracao++;
   await D.salvarPreferencia(PREF, { ...nova, desde: 0, completa: false, ultima: 0 });
   await rodando;
@@ -179,7 +180,7 @@ async function volta(fetch, minha) {
   const falar = async corpo => { valer(); const r = await pedir(conexao(), corpo, fetch); valer(); return r; };
   const anotar = parcial => { valer(); return guardar(parcial); };
   recusados = [];
-  const respondidos = new Set();
+  const respondidos = new Set(), voltaram = new Set();
   const marca = o => o.id + '@' + o.alteradoEm;
   let extras = conexao().completa ? { livros: [], biblioteca: null } : await compararTudo(falar, anotar);
 
@@ -192,7 +193,7 @@ async function volta(fetch, minha) {
     let mais;
     do {
       const { desde } = conexao();
-      const r = await falar({ desde, ...lote });
+      const r = await falar({ desde, juntar: true, ...lote });
       if (r.carimbo < desde) {
         // o contador voltou: é outra planilha no mesmo endereço, ou ela foi refeita
         await anotar({ desde: 0, completa: false });
@@ -202,9 +203,13 @@ async function volta(fetch, minha) {
       await D.mesclar({ livros: r.livros, biblioteca: r.biblioteca?.temas ? limparBiblioteca(r.biblioteca) : null });
       const naoForam = Array.isArray(r.recusados) ? r.recusados : [];
       recusados.push(...naoForam);
-      const recusou = o => naoForam.some(x => x.id === o.id);
+      const emConflito = Array.isArray(r.conflitos) ? r.conflitos : [];   // já junto pelo mesclar, sobe no próximo lote
+      const recusou = o => naoForam.some(x => x.id === o.id) || emConflito.includes(o.id);
       await D.marcarEnviados({ livros: lote.livros.filter(l => !recusou(l)), biblioteca: lote.biblioteca && !recusou(lote.biblioteca) ? lote.biblioteca : null });
-      for (const o of [...lote.livros, lote.biblioteca].filter(Boolean)) respondidos.add(marca(o));
+      for (const o of [...lote.livros, lote.biblioteca].filter(Boolean)) {
+        // o que voltou por conflito tem direito a mais uma ida nesta volta, já sabendo o que o servidor tem
+        if (emConflito.includes(o.id) && !voltaram.has(marca(o))) voltaram.add(marca(o)); else respondidos.add(marca(o));
+      }
       // só agora: se algo acima falhar, a próxima vez pede de novo a partir do mesmo ponto
       await anotar({ desde: r.carimbo, ultima: Date.now() });
       mais = r.mais && r.carimbo > desde;
@@ -287,6 +292,9 @@ function agendar(ms) {
   relogio.unref?.();      // nos testes, não segura o Node aberto
 }
 
+const A_CADA = 60000;
+const recente = () => Date.now() - (conexao()?.ultima || 0) < 10000;
+
 let ligada = false;
 export function iniciarSincronizacao() {
   if (ligada) return;
@@ -299,5 +307,9 @@ export function iniciarSincronizacao() {
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
   addEventListener('online', () => sincronizar());
+  // com o computador aberto ao lado do celular, o que muda em um precisa aparecer no outro sem ninguém tocar em nada
+  addEventListener('focus', () => { if (!recente()) sincronizar(); });
+  const batida = setInterval(() => { if (document.visibilityState === 'visible' && !relogio && !recente()) sincronizar(); }, A_CADA);
+  batida.unref?.();
   sincronizar();
 }

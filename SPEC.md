@@ -1,6 +1,6 @@
-# Estante: especificação
+# Atrium: especificação
 
-Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o Gabriel, com a biblioteca dele. Se der certo, abre para outras pessoas, então toda informação já pertence a uma biblioteca.
+Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o dono do projeto, com a biblioteca dele. Se der certo, abre para outras pessoas, então toda informação já pertence a uma biblioteca.
 
 ## O que ele precisa conseguir fazer
 
@@ -25,7 +25,7 @@ Leitura de lombadas por foto com IA, contas com login, empréstimos, resenhas, l
 
 ### Caminhos considerados
 
-- Site estático com planilha Google (escolhido): sem custo mensal, mesmo formato do Ethos Controle, que o Gabriel já opera.
+- Site estático com planilha Google (escolhido): sem custo mensal, mesmo formato de um sistema que o dono já opera.
 - Aplicativo nativo: exige conta de desenvolvedor e aprovação nas lojas; não ganha nada que esta versão precise.
 - Banco de dados com contas (Supabase e similares): é o caminho quando houver muitas pessoas. O modelo de dados abaixo já separa por biblioteca para permitir essa troca.
 
@@ -52,6 +52,7 @@ Livro (`js/modelo.js`, função `novoLivro`):
 | uso | 0 a 3 | 0 não informado, 1 raro, 2 às vezes, 3 sempre |
 | local | null ou {movelId, prateleira, posicao} | prateleira e posição começam em 0; prateleira 0 é a de cima |
 | notas | texto | |
+| buscar | booleano | verdadeiro enquanto a busca do ISBN não trouxe resposta |
 | criadoEm, alteradoEm | número (ms) | |
 | apagado | booleano | apagar marca, não remove, para a sincronização saber |
 
@@ -95,12 +96,12 @@ Sincronização:
 3. Livro sem resposta das bases é guardado assim mesmo, só com o ISBN, e aparece como pendente de completar.
 4. Sem internet, a leitura continua: o livro é guardado e a busca é refeita quando a conexão volta.
 5. Medida que veio de base ou da pessoa nunca é sobrescrita por estimativa. Estimativa aparece como estimativa.
-6. Dado digitado pela pessoa nunca é sobrescrito por uma nova busca.
+6. Dado digitado pela pessoa nunca é sobrescrito por uma nova busca, nem pela busca feita em outro aparelho.
 7. Livro sem o dado do critério vai para o fim, em um grupo com nome claro ("Sem cor informada"), e nunca some.
 8. Conteúdo com tamanho dentro: os temas ficam na ordem da biblioteca e, em cada um, os livros vão do mais alto para o mais baixo.
 9. Cor segue a ordem do arco-íris, com pretos, cinzas e brancos depois.
 10. No plano de arrumação, a soma das espessuras de uma prateleira nunca passa da largura útil (largura menos a folga), e livro mais alto que a prateleira nunca é posto nela. Todo livro aparece em exatamente um lugar: numa prateleira ou em `semLugar`.
-11. Duas edições do mesmo livro em aparelhos diferentes: vale a de `alteradoEm` maior. Livro apagado em um aparelho some no outro.
+11. O mesmo livro, ou a lista de temas, trilhas e móveis, mudado em dois aparelhos: junta campo a campo a partir da última versão em comum. No mesmo campo, vale a mudança mais nova. Livro apagado em um aparelho some no outro.
 12. Falha de rede na sincronização não perde nada: o que não foi confirmado continua pendente.
 13. Texto vindo de base externa ou de lista importada nunca vira HTML, e na planilha nunca vira fórmula.
 

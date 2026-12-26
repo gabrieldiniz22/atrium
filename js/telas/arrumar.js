@@ -12,7 +12,7 @@ const nLivros = n => quantos(n, 'livro', 'livros');
 const cm = n => numero(n) + '\u00a0cm';
 const comprimento = n => (n >= 200 ? numero(n / 100) + '\u00a0metros' : cm(n));
 const autorDe = l => l.autores?.[0] || '';
-const lerNumero = v => { const n = Number(String(v).trim().replace(',', '.')); return n > 0 && n < 2000 ? n : null; };
+const lerNumero = v => { const s = String(v).trim(), n = Number((/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '') : s).replace(',', '.')); return n > 0 && n < 2000 ? n : null; };
 const medidaIncerta = l => { const e = medidasDe(l).estimadas; return e.includes('altura') || e.includes('espessura'); };
 const corDe = l => (l.cor ? { '--cor': l.cor } : {});
 
@@ -87,6 +87,7 @@ export function montar(el) {
       entrada({ value: a, 'aria-label': `Altura da prateleira ${i + 1}, em cm`, 'data-foco': 'a' + i, oninput: e => { alturas[i] = e.target.value; } }), h('span', {}, 'cm'),
       h('button', { type: 'button', class: 'so-icone', 'aria-label': `Tirar a prateleira ${i + 1}`, disabled: alturas.length === 1, 'data-foco': 't' + i, onclick: () => { alturas.splice(i, 1); quantas.value = alturas.length; desenharAlturas(); } }, icone('fechar', 20)))));
     desenharAlturas();
+    const retrato = () => JSON.stringify([nome.value.trim(), largura.value.trim(), alturas]), inicial = retrato();
     const falhou = (texto, controle) => { erro.textContent = texto; controle?.focus(); controle?.select?.(); };
     const guardar = async e => {
       e?.preventDefault();
@@ -109,7 +110,7 @@ export function montar(el) {
         h('button', { type: 'button', class: 'simples', onclick: () => { alturas.push(alturas.at(-1) || '30'); quantas.value = alturas.length; desenharAlturas(); lista.lastChild.querySelector('input').focus(); } }, 'Mais uma prateleira')),
       erro,
       h('div', { class: 'acoes' }, h('button', { type: 'submit', class: 'principal' }, 'Guardar móvel'),
-        m && h('button', { type: 'button', class: 'simples perigo', onclick: () => { f.fechar(); apagarMovel(m); } }, 'Apagar móvel'))));
+        m && h('button', { type: 'button', class: 'simples perigo', onclick: () => { f.fechar(); apagarMovel(m); } }, 'Apagar móvel'))), { mudou: () => retrato() !== inicial });
     if (!m) nome.focus();
   }
 

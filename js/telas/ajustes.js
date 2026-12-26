@@ -67,7 +67,7 @@ function parteSincronizacao() {
     desenhado = jeito;
     if (jeito === 'desligada') {
       acoes.replaceChildren(botao('Conectar', folhaConectar, { class: 'principal' }));
-      mais.replaceChildren(h('p', {}, 'Para ligar, você cria uma planilha sua no Google. O passo a passo está em servidor/LEIA-ME.md, junto com o app.'));
+      mais.replaceChildren(h('p', {}, 'Para ligar, você cria uma planilha sua no Google, uma vez só. Leva uns 10 minutos, no computador. ', h('a', { href: 'ligar.html' }, 'Ver o passo a passo'), '.'));
       return;
     }
     // com a chave recusada, o link deste aparelho também não serve para outro
@@ -109,7 +109,7 @@ function folhaConectar() {
     f.fechar();
     perguntar(dados);
   }, { class: 'aj-forma' },
-  campo('Link de conexão', link, 'Vem do menu Estante da planilha, ou de um aparelho já ligado, em Conectar outro aparelho.'),
+  campo('Link de conexão', link, 'Vem do menu Atrium da planilha, ou de um aparelho já ligado, em Conectar outro aparelho.'),
   separado, erro,
   h('div', { class: 'acoes' }, botao('Cancelar', () => f.fechar()), h('button', { type: 'submit', class: 'principal' }, 'Continuar'))));
   link.focus();
@@ -136,6 +136,12 @@ function consequencia(dados) {
   return 'Este aparelho passa a mostrar os livros da planilha do link, e o que você mudar aqui vai para ela.';
 }
 
+/** Quantos livros sobram por terem o mesmo ISBN que outro. */
+function emDobro() {
+  const isbns = D.livros().map(l => l.isbn).filter(Boolean);
+  return isbns.length - new Set(isbns).size;
+}
+
 function perguntar(dados) {
   const c = S.conexao();
   if (c && c.url === dados.url && c.chave === dados.chave) { S.sincronizar(); aviso('Este aparelho já está ligado a esta planilha.'); return; }
@@ -143,15 +149,18 @@ function perguntar(dados) {
   const sim = botao('Conectar', async () => {
     sim.disabled = true; sim.textContent = 'Conectando'; erro.textContent = '';
     try {
-      const s = await S.conectar(dados);
+      const s = await S.conectar(dados, { seguir: () => f.el.open });
+      if (!f.el.open) return;
       f.fechar();
-      aviso(s.estado === 'em dia' ? `Conectado. ${D.livros().length ? livrosTxt(D.livros().length) + ' na estante.' : 'A estante ainda está vazia.'}` : 'Conectado, mas a sincronização parou. Veja a situação nos Ajustes.');
+      const dobro = emDobro();
+      if (s.estado === 'em dia' && dobro) aviso(`Conectado. ${quantos(dobro, 'livro ficou', 'livros ficaram')} em dobro, com o mesmo ISBN. Na Estante, busque pelo ISBN e apague a cópia que sobra.`, { tempo: 12000 });
+      else aviso(s.estado === 'em dia' ? `Conectado. ${D.livros().length ? livrosTxt(D.livros().length) + ' na estante.' : 'A estante ainda está vazia.'}` : 'Conectado, mas a sincronização parou. Veja a situação nos Ajustes.');
     } catch (e) { erro.textContent = e.message; sim.disabled = false; sim.textContent = 'Tentar de novo'; }
   }, { class: 'principal' });
   const f = abrirFolha('Conectar este aparelho', [
     h('p', {}, consequencia(dados)),
     ehIPhone() && !instalado() && h('div', { class: 'aj-nota' },
-      h('p', {}, 'No iPhone, o app da tela inicial guarda os dados separado do Safari. Se você abre a Estante pela tela inicial, copie o link e cole lá, em Ajustes, Conectar.'),
+      h('p', {}, 'No iPhone, o app da tela inicial guarda os dados separado do Safari. Se você abre o Atrium pela tela inicial, copie o link e cole lá, em Ajustes, Conectar.'),
       botao('Copiar link', e => copiar(S.montarLink(dados, location.href), e.currentTarget))),
     erro, h('div', { class: 'acoes' }, botao('Cancelar', () => f.fechar()), sim)]);
 }
@@ -182,14 +191,15 @@ function folhaOutroAparelho() {
       h('p', {}, 'Aponte a câmera do outro aparelho para o código, ou copie o link e mande para você.'),
       campo('Link de conexão', link),
       h('div', { class: 'acoes' }, botao('Copiar link', e => copiar(texto, e.currentTarget, link), { class: 'principal' })),
-      h('p', { class: 'aj-atencao' }, 'Quem tiver este link vê e muda a sua biblioteca. Se ele cair em mãos erradas, troque a chave no menu Estante da planilha.'),
-      h('p', {}, h('small', {}, 'No iPhone, ponha a Estante na tela inicial primeiro, abra por lá e cole o link em Ajustes, Conectar. O Safari guarda os dados separado dela.')))));
+      h('p', { class: 'aj-atencao' }, 'Quem tiver este link vê e muda a sua biblioteca. Se ele cair em mãos erradas, troque a chave no menu Atrium da planilha.'),
+      h('p', {}, h('small', {}, 'No iPhone, ponha o Atrium na tela inicial primeiro, abra por lá e cole o link em Ajustes, Conectar. O Safari guarda os dados separado dele.')))));
 }
 
 /* ---------- nome ---------- */
 
 function parteNome() {
   const nome = h('input', { type: 'text', maxlength: 80, value: D.biblioteca().nome, 'aria-label': 'Nome da biblioteca' });
+  let mostrado = nome.value;   // só troca o texto se a pessoa ainda não mexeu nele
   const guardar = async () => {
     const v = nome.value.trim();
     if (!v) { nome.value = D.biblioteca().nome; return; }
@@ -197,7 +207,7 @@ function parteNome() {
   };
   return {
     el: secao('Nome da biblioteca', null, formulario(guardar, { class: 'aj-linha' }, nome, h('button', { type: 'submit' }, 'Guardar'))),
-    aoMudar: () => { if (document.activeElement !== nome) nome.value = D.biblioteca().nome; },
+    aoMudar: () => { const n = D.biblioteca().nome; if (nome.value === mostrado) nome.value = n; mostrado = n; },
   };
 }
 
@@ -368,16 +378,21 @@ function parteCopia() {
 /* ---------- instalar e sobre ---------- */
 
 function parteInstalar() {
-  const corpo = h('div', { class: 'aj-instalar' });
-  const el = secao('Tela inicial', 'Instalada, a Estante abre como aplicativo e funciona sem internet.', corpo);
+  const corpo = h('div', { class: 'aj-instalar' }), noIPhone = h('div', { class: 'aj-nota', hidden: true });
+  const el = secao('Tela inicial', 'Instalado, o Atrium abre como aplicativo e funciona sem internet.', noIPhone, corpo);
   const desenhar = () => {
     el.hidden = instalado();
-    corpo.replaceChildren(podeInstalar() ? h('div', { class: 'acoes' }, botao('Instalar', async () => { if (await instalar()) aviso('Estante instalada.'); }))
+    const noSafari = ehIPhone() && !instalado(), tem = D.livros().length;
+    noIPhone.hidden = !(noSafari && tem);
+    noIPhone.replaceChildren(h('p', {}, S.conexao()
+      ? 'No iPhone, o app da tela inicial guarda os dados separado do Safari e abre vazio. Depois de instalar, abra por lá e use Conectar, com o link deste aparelho.'
+      : 'No iPhone, o app da tela inicial guarda os dados separado do Safari e abre vazio. Antes de instalar, ligue uma planilha ou salve a cópia completa, aqui embaixo, para trazer seus livros. O Safari também pode apagar os livros de um site que fica dias sem uso.'));
+    corpo.replaceChildren(podeInstalar() ? h('div', { class: 'acoes' }, botao('Instalar', async () => { if (await instalar()) aviso('Atrium instalado.'); }))
       : h('p', {}, ehIPhone() ? 'No Safari, toque em Compartilhar e escolha Adicionar à Tela de Início.'
         : 'No celular Android, abra o menu do Chrome e escolha Adicionar à tela inicial. No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início.'));
   };
   desenhar();
-  return { el, aoMudarOferta: desenhar };
+  return { el, aoMudarOferta: desenhar, aoMudar: desenhar, aoMudarSituacao: desenhar };
 }
 
 function parteSobre() {

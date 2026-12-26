@@ -68,8 +68,8 @@ test('regras 11 e 12: mescla pela alteração mais nova e só confirma o que nã
 test('segundo aparelho adota a biblioteca do servidor', async () => {
   await D.abrir(D.bancoEmMemoria());
   await D.salvarLivro({ titulo: 'Meu' });
-  await D.mesclar({ biblioteca: { id: 'servidor', nome: 'Do Gabriel', temas: ['A'], trilhas: [], moveis: [], epocas: {}, alteradoEm: 50 } });
-  assert.equal(D.biblioteca().nome, 'Do Gabriel');
+  await D.mesclar({ biblioteca: { id: 'servidor', nome: 'A do primeiro', temas: ['A'], trilhas: [], moveis: [], epocas: {}, alteradoEm: 50 } });
+  assert.equal(D.biblioteca().nome, 'A do primeiro');
   assert.equal(D.livros()[0].bibliotecaId, 'servidor');
   assert.equal(D.pendentes().livros.length, 1);
 });

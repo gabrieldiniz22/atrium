@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { novoLivro } from '../js/modelo.js';
 import { criarGoogle } from './planilha-simulada.js';
 
-const BIB = { nome: 'Do Gabriel', temas: ['Filosofia'], trilhas: [], epocas: {}, moveis: [{ id: 'm1', nome: 'Sala', largura: 80, prateleiras: [{ altura: 30 }, { altura: 30 }] }], alteradoEm: 1000 };
+const BIB = { nome: 'A do primeiro', temas: ['Filosofia'], trilhas: [], epocas: {}, moveis: [{ id: 'm1', nome: 'Sala', largura: 80, prateleiras: [{ altura: 30 }, { altura: 30 }] }], alteradoEm: 1000 };
 
 function pronto() {
   const g = criarGoogle();
@@ -33,7 +33,7 @@ test('sem a chave certa o servidor não diz nada', () => {
   }
   assert.deepEqual(g.pedir({ acao: 'listar', chave: 'errada' }), { ok: false, erro: 'CHAVE_INVALIDA' });
   assert.deepEqual(g.pedir({ acao: 'listar', chave }), { ok: false, erro: 'ACAO_DESCONHECIDA' });
-  assert.equal(g.visitar(), 'Servidor da Estante no ar.');
+  assert.equal(g.visitar(), 'Servidor do Atrium no ar.');
 });
 
 test('pedido torto não derruba nem grava', () => {
@@ -128,7 +128,7 @@ test('biblioteca: primeira gravação, versão maior, empate e aparelho que aind
   assert.equal(deFora.biblioteca.temas, undefined, 'id diferente não grava nada');
   assert.equal(pedir({ biblioteca: { ...BIB, id } }).biblioteca, null);
   assert.deepEqual(pedir().biblioteca, { ...BIB, id });
-  assert.equal(g.aba('Bibliotecas').ler()[0].nome, 'Do Gabriel');
+  assert.equal(g.aba('Bibliotecas').ler()[0].nome, 'A do primeiro');
   assert.deepEqual(pedir({ desde: 1e9, biblioteca: { ...BIB, id, temas: ['Velho'], alteradoEm: 999 } }).biblioteca.temas, ['Filosofia']);
   const empate = pedir({ biblioteca: { ...BIB, id, temas: ['Empate'] } }).biblioteca;
   assert.deepEqual([empate.temas, empate.alteradoEm], [['Filosofia'], 1001]);

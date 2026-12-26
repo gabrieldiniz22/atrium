@@ -160,7 +160,8 @@ let anterior = Promise.resolve(); // o próximo leitor só abre a câmera depois
 
 /**
  * Abre a câmera dentro de `el` e chama `aoLer(isbn13)` uma vez por livro.
- * Se `aoLer` devolver false, a leitura não valeu (por exemplo, com uma ficha aberta) e o código pode ser lido de novo.
+ * Se `aoLer` devolver false, ou uma promessa que falha, a leitura não valeu e o código pode ser lido de novo.
+ * O sinal de lido só aparece depois que a promessa cumpre, ou seja, com o livro já guardado.
  * Devolve `{parar()}`, que funciona a qualquer momento, inclusive com a câmera ainda abrindo.
  */
 export function iniciarLeitor(el, aoLer) {
@@ -175,12 +176,13 @@ export function iniciarLeitor(el, aoLer) {
   let cam = null, parado = false, falhou = false, volta = null, relogio = null, trava = null, proxima = null, cancelar = () => {};
   const tela = document.createElement('canvas'), pincel = tela.getContext('2d', { willReadFrequently: true });
 
-  function lido(texto) {
+  async function lido(texto) {
     if (parado) return;
     const r = filtro(texto, Date.now());
     if (!r) return;
     if (r.tipo === 'estranho') { aviso('Este código não é de livro'); return; }
-    if (aoLer(r.isbn) === false) { filtro.esquecer(r.isbn); return; }
+    try { if (await aoLer(r.isbn) === false) { filtro.esquecer(r.isbn); return; } } catch { filtro.esquecer(r.isbn); return; }
+    if (parado) return;
     try { navigator.vibrate?.(60); } catch { /* o aparelho não vibra */ }
     visor.classList.add('lido');
     dica.textContent = 'Lido. Pode apontar o próximo.';
@@ -213,7 +215,9 @@ export function iniciarLeitor(el, aoLer) {
       nova = new globalThis.Html5Qrcode(regiao.id, { verbose: false, formatsToSupport: [F.EAN_13, F.UPC_A], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
       const simples = { fps: 5, aspectRatio: 4 / 3, disableFlip: true, qrbox: (l, a) => ({ width: Math.floor(l * .88), height: Math.max(60, Math.floor(a * .52)) }) };
       // resolução alta e foco contínuo: em 640 px as barras de um livro pequeno se juntam
-      const alta = { ...simples, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } };
+      // sem aspectRatio aqui: a biblioteca o aplicaria depois de abrir, e isso desfaz a resolução pedida
+      const { aspectRatio, ...resto } = simples, tamanho = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+      const alta = { ...resto, videoConstraints: { facingMode: 'environment', ...tamanho, advanced: [{ focusMode: 'continuous' }] } };
       const desistencia = new Promise((_, nao) => { cancelar = () => nao(new Error('leitor parado')); });
       const iniciar = cfg => Promise.race([limite(nova.start({ facingMode: 'environment' }, cfg, lido, () => {}), 20000, 'a câmera demorou demais'), desistencia]);
       try { await iniciar(alta); } catch (e) {
@@ -223,8 +227,9 @@ export function iniciarLeitor(el, aoLer) {
       }
       cam = nova;
       try { // aproxima um pouco, para não precisar encostar o celular no livro
-        const z = cam.getRunningTrackCameraCapabilities().zoomFeature();
-        if (z.isSupported() && z.max() >= 1.5) await z.apply(1.5);
+        const faixa = regiao.querySelector('video')?.srcObject?.getVideoTracks()[0], pode = faixa?.getCapabilities?.() || {};
+        // cada pedido substitui o anterior, então a resolução e o foco vão junto
+        if (pode.zoom?.max >= 1.5) await faixa.applyConstraints({ ...tamanho, advanced: [{ zoom: 1.5 }, { focusMode: 'continuous' }] });
       } catch { /* sem zoom */ }
       if (!parado) { dica.textContent = DICA; olhar(); }
       trava = await navigator.wakeLock?.request('screen').catch(() => null); // a tela não apaga entre um livro e outro

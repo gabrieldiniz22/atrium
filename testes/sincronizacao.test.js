@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,9 +10,12 @@ import { criarGoogle } from './planilha-simulada.js';
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const URL_SERVIDOR = 'https://script.google.com/macros/s/AKfycbTeste_-1/exec';
 
+const PASTAS = [];
+test.after(() => { for (const p of PASTAS) rmSync(p, { recursive: true, force: true }); });
+
 /** Um aparelho é uma cópia inteira dos módulos, com memória e banco próprios. */
 async function aparelho() {
-  const pasta = mkdtempSync(join(tmpdir(), 'estante-'));
+  const pasta = mkdtempSync(join(tmpdir(), 'estante-')); PASTAS.push(pasta);
   writeFileSync(join(pasta, 'package.json'), '{"type":"module"}');
   for (const f of ['modelo', 'dados', 'copia', 'instalar', 'sincronizar']) cpSync(join(RAIZ, 'js', f + '.js'), join(pasta, f + '.js'));
   const de = f => import(pathToFileURL(join(pasta, f + '.js')).href);
@@ -230,7 +233,7 @@ const MOVEL = (id, nome) => ({ id, nome, largura: 80, prateleiras: [{ altura: 30
 
 test('segundo aparelho novo recebe temas e móveis, e os livros que ele já tinha sobem', async () => {
   const p = planilha(), a = await aparelho(), b = await aparelho();
-  await a.D.salvarBiblioteca({ nome: 'Do Gabriel', temas: ['Só este'], moveis: [MOVEL('m1', 'Sala')] });
+  await a.D.salvarBiblioteca({ nome: 'A do primeiro', temas: ['Só este'], moveis: [MOVEL('m1', 'Sala')] });
   await a.D.salvarLivro({ titulo: 'A' });
   await a.S.conectar(p.conexao, p);
   await b.D.salvarLivro({ titulo: 'B, sem internet' });
@@ -243,14 +246,14 @@ test('segundo aparelho novo recebe temas e móveis, e os livros que ele já tinh
 
 test('segundo aparelho que já tinha temas e móveis próprios soma, não apaga os do primeiro', async () => {
   const p = planilha(), a = await aparelho(), b = await aparelho();
-  await a.D.salvarBiblioteca({ nome: 'Do Gabriel', temas: ['Zen', 'Cinema'], moveis: [MOVEL('m1', 'Sala')], epocas: { Platão: -428 } });
+  await a.D.salvarBiblioteca({ nome: 'A do primeiro', temas: ['Zen', 'Cinema'], moveis: [MOVEL('m1', 'Sala')], epocas: { Platão: -428 } });
   await a.S.conectar(p.conexao, p);
   await b.D.salvarBiblioteca({ nome: 'Outro nome', temas: ['Filosofia', 'Artes', 'Cinema', 'Vinho'], moveis: [MOVEL('m2', 'Quarto')], epocas: { Platão: 1, Kant: 1724 } });
   await b.D.salvarLivro({ titulo: 'B', tema: 'Artes', local: { movelId: 'm2', prateleira: 0 } });
   await b.S.conectar(p.conexao, p); await a.S.sincronizar(p);
   const x = a.D.biblioteca();
   assert.deepEqual(x, b.D.biblioteca());
-  assert.equal(x.nome, 'Do Gabriel');
+  assert.equal(x.nome, 'A do primeiro');
   assert.deepEqual(x.temas, ['Zen', 'Cinema', 'Artes', 'Vinho'], 'tema de fábrica sem uso não volta');
   assert.deepEqual(x.moveis.map(m => m.nome), ['Sala', 'Quarto']);
   assert.deepEqual(x.epocas, { Platão: -428, Kant: 1724 });
@@ -402,12 +405,12 @@ test('CSV abre certo no Excel em português', async () => {
 
 test('JSON: vai inteiro para um aparelho vazio, repetir não duplica e a chave não vai junto', async () => {
   const { p, a } = await dois(), c = await aparelho();
-  await a.D.salvarBiblioteca({ nome: 'Do Gabriel', temas: ['B', 'A'], moveis: [MOVEL('m1', 'Sala')] });
+  await a.D.salvarBiblioteca({ nome: 'A do primeiro', temas: ['B', 'A'], moveis: [MOVEL('m1', 'Sala')] });
   await a.D.salvarVarios([{ titulo: 'Um', isbn: '9788535914849' }, { titulo: 'Outro exemplar', isbn: '9788535914849' }]);
   const texto = a.C.exportarJSON();
   assert.ok(!texto.includes(p.chave) && !texto.includes('script.google.com'));
   assert.deepEqual(await c.C.importarJSON(texto), { novos: 2, atualizados: 0, iguais: 0, repetidos: 0 });
-  assert.deepEqual([c.D.biblioteca().nome, c.D.biblioteca().temas], ['Do Gabriel', ['B', 'A']]);
+  assert.deepEqual([c.D.biblioteca().nome, c.D.biblioteca().temas], ['A do primeiro', ['B', 'A']]);
   assert.deepEqual(await c.C.importarJSON(texto), { novos: 0, atualizados: 0, iguais: 2, repetidos: 0 });
   assert.equal(c.D.livros().length, 2); assert.equal(c.D.pendentes().livros.length, 2, 'o que entrou por cópia também sobe para a planilha');
 });
@@ -463,4 +466,67 @@ test('todo arquivo que o app carrega está na lista de sw.js', t => {
   assert.ok([...lista].every(u => u.startsWith('./')), 'só caminhos relativos: o app mora em uma subpasta');
   const ausentes = [...tem].filter(f => f && !existsSync(join(RAIZ, f)));
   if (ausentes.length) t.diagnostic('na lista, mas ainda não no projeto: ' + ausentes.join(', '));
+});
+
+/* ---------- os dois aparelhos mudam sem ver um ao outro ---------- */
+
+test('regra 11: campos diferentes do mesmo livro, mudados nos dois aparelhos, ficam todos', async () => {
+  const { p, a, b, juntar } = await dois();
+  const l = await a.D.salvarLivro({ titulo: 'Metanoia' }); await juntar();
+  await a.D.salvarLivro({ id: l.id, status: 'lido' }); await a.S.sincronizar(p);
+  await b.D.salvarLivro({ id: l.id, notas: 'reler o capítulo 3' });       // b ainda não viu o "lido"
+  await juntar();
+  for (const x of [a, b]) assert.deepEqual([x.D.livro(l.id).status, x.D.livro(l.id).notas], ['lido', 'reler o capítulo 3']);
+  assert.deepEqual(a.D.livro(l.id), b.D.livro(l.id));
+});
+
+test('regra 11: temas, trilhas e móveis mudados nos dois aparelhos se somam, e o que um tirou sai', async () => {
+  const { p, a, b, juntar } = await dois();
+  await a.D.salvarBiblioteca({ temas: ['Filosofia', 'História', 'Artes'], moveis: [MOVEL('m1', 'Quarto')] }); await juntar();
+  await a.D.salvarBiblioteca({ moveis: [MOVEL('m1', 'Quarto'), MOVEL('m2', 'Sala')], temas: ['Filosofia', 'História'] }); await a.S.sincronizar(p);
+  await b.D.salvarBiblioteca({ temas: ['Filosofia', 'História', 'Artes', 'Cinema'], epocas: { 'Fulano': 1900 } });
+  await b.D.salvarBiblioteca({ moveis: [MOVEL('m1', 'Quarto de hóspedes')] });
+  await juntar();
+  for (const x of [a, b]) {
+    const y = x.D.biblioteca();
+    assert.deepEqual(y.temas, ['Filosofia', 'História', 'Cinema']);
+    assert.deepEqual(y.moveis.map(m => m.nome).sort(), ['Quarto de hóspedes', 'Sala']);
+    assert.deepEqual(y.epocas, { Fulano: 1900 });
+  }
+});
+
+test('regra 6: o que a pessoa escreveu sem rede vence a busca automática feita depois no outro aparelho', async () => {
+  const { p, a, b, juntar } = await dois();
+  const l = await a.D.salvarLivro({ isbn: '9788575228609', buscar: true }); await juntar();
+  await a.D.salvarLivro({ id: l.id, titulo: 'Escrito por mim', notas: 'nota' });      // sem rede, não sobe
+  await new Promise(r => setTimeout(r, 5));
+  await b.D.salvarLivro({ id: l.id, titulo: 'DA BASE', editora: 'Da base', buscar: false }, { automatico: true }); await b.S.sincronizar(p);
+  await juntar();
+  for (const x of [a, b]) assert.deepEqual([x.D.livro(l.id).titulo, x.D.livro(l.id).notas, x.D.livro(l.id).editora, x.D.livro(l.id).buscar], ['Escrito por mim', 'nota', 'Da base', false]);
+});
+
+test('sorteio: três rodadas de mudanças cruzadas terminam iguais nos dois aparelhos e na planilha', async () => {
+  let s = 7; const r = n => (s = (s * 16807) % 2147483647) % n;
+  for (let caso = 0; caso < 25; caso++) {
+    const { p, a, b, juntar } = await dois();
+    const ls = [await a.D.salvarLivro({ titulo: 'A' }), await a.D.salvarLivro({ titulo: 'B' })]; await juntar();
+    for (let i = 0; i < 12; i++) {
+      const x = r(2) ? a : b, id = ls[r(2)].id;
+      const m = [{ notas: 'n' + i }, { status: 'lido' }, { tema: 't' + i }, { apagado: true }, { apagado: false }, { uso: 1 + r(3) }][r(6)];
+      await x.D.salvarLivro({ id, ...m });
+      if (r(3) === 0) await x.D.salvarBiblioteca({ temas: [...x.D.biblioteca().temas, 't' + i] });
+      p.rede.falha = [null, null, 'antes', 'depois'][r(4)];
+      if (r(2)) await x.S.sincronizar(p);
+    }
+    p.rede.falha = null; await juntar(); await juntar();
+    const foto = x => JSON.stringify([x.D.livros().sort((m, n) => (m.id < n.id ? -1 : 1)), x.D.biblioteca().temas]);
+    assert.equal(foto(a), foto(b), 'caso ' + caso);
+    assert.equal(a.D.pendentes().livros.length + b.D.pendentes().livros.length, 0);
+  }
+});
+
+test('a versão de sw.js acompanha o conteúdo dos arquivos', async () => {
+  const { calcular } = await import('../ferramentas/versao.js');
+  const { atual, certa } = calcular();
+  assert.equal(atual, certa, 'execute npm run versao');
 });

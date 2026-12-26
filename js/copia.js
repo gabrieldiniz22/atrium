@@ -73,9 +73,9 @@ export const exportarJSON = () => JSON.stringify({ app: 'estante', versao: VERSA
 
 function conferir(texto) {
   let a;
-  try { a = JSON.parse(String(texto).replace(/^\ufeff/, '')); } catch { throw new Error('Este arquivo não é uma cópia da Estante. Escolha o arquivo .json que o app salvou.'); }
-  if (a?.app !== 'estante' || !Array.isArray(a.livros)) throw new Error('Este arquivo não é uma cópia da Estante. Escolha o arquivo .json que o app salvou.');
-  if (!(a.versao <= VERSAO)) throw new Error('Esta cópia foi feita por uma versão mais nova da Estante. Feche e abra o app com internet para atualizar, e tente de novo.');
+  try { a = JSON.parse(String(texto).replace(/^\ufeff/, '')); } catch { throw new Error('Este arquivo não é uma cópia do Atrium. Escolha o arquivo .json que o app salvou.'); }
+  if (a?.app !== 'estante' || !Array.isArray(a.livros)) throw new Error('Este arquivo não é uma cópia do Atrium. Escolha o arquivo .json que o app salvou.');
+  if (!(a.versao <= VERSAO)) throw new Error('Esta cópia foi feita por uma versão mais nova do Atrium. Feche e abra o app com internet para atualizar, e tente de novo.');
   if (a.livros.some(l => !l || typeof l !== 'object' || Array.isArray(l))) throw new Error('O arquivo está danificado: há livros que não dá para ler. Nada foi mudado.');
   return a;
 }

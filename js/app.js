@@ -1,6 +1,6 @@
 // Abre os dados e troca de tela pelo endereço (#estante, #adicionar, #arrumar, #ajustes).
 import { abrir } from './dados.js';
-import { h, icone, aviso } from './ui.js';
+import { h, icone } from './ui.js';
 
 const TELAS = {
   estante: { nome: 'Estante', carregar: () => import('./telas/estante.js') },
@@ -13,6 +13,7 @@ const palco = document.getElementById('palco');
 const nav = document.getElementById('navegacao');
 nav.append(...Object.entries(TELAS).map(([id, t]) => h('a', { href: '#' + id, 'data-tela': id }, icone(id), h('span', {}, t.nome))));
 
+const { persistente } = await abrir();
 let desmontar = null, pedido = 0;
 async function ir() {
   const id = location.hash.slice(1).split('?')[0];
@@ -28,18 +29,22 @@ async function ir() {
   if (meu !== pedido) return;
   desmontar?.();
   for (const a of nav.children) a.dataset.tela === tela ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  document.title = TELAS[tela].nome + ' | Estante';
+  document.title = TELAS[tela].nome + ' | Atrium';
   const el = h('div', { class: 'tela tela-' + tela });
   palco.replaceChildren(el);
   scrollTo(0, 0);
   desmontar = modulo.montar(el) || null;
+  if (!persistente) el.prepend(h('p', { class: 'alerta', role: 'alert' }, 'Este navegador não está guardando os livros: ao fechar, tudo se perde. Abra em uma janela normal, fora do modo privado.'));
 }
 
-const { persistente } = await abrir();
 addEventListener('hashchange', ir);
 await ir();
-if (!persistente) aviso('Este navegador não está guardando os dados. Use uma janela normal, fora do modo privado.', { tempo: 12000 });
+document.querySelector('.pular').addEventListener('click', e => { e.preventDefault(); palco.focus(); });
 
-import('./telas/adicionar.js').then(m => m.completarPendentes()).catch(e => console.error('busca', e));
+// livros lidos sem internet: os dados são buscados quando ela volta, em qualquer tela (regra 4)
+const completar = () => import('./telas/adicionar.js').then(m => m.completarPendentes()).catch(e => console.error('busca', e));
+completar();
+addEventListener('online', completar);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') completar(); });
 import('./sincronizar.js').then(m => m.iniciarSincronizacao()).catch(e => console.error('sincronização', e));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.error(e));

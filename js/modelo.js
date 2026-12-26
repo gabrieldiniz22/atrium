@@ -123,3 +123,47 @@ export function autorParaOrdenar(nome) {
   while (resto.length > 1 && PARTICULAS.has(resto[0])) resto = resto.slice(1);
   return sobrenome + ', ' + resto.join(' ');
 }
+
+/* ---------- a mesma coisa mudada em dois aparelhos ---------- */
+
+const ordenado = v => (Array.isArray(v) ? '[' + v.map(ordenado).join() + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + ordenado(v[k])).join() + '}'
+    : JSON.stringify(v ?? null));
+export const igual = (a, b) => ordenado(a) === ordenado(b);
+
+// quem mudou o campo desde a versão em comum fica com ele; se os dois mudaram, vale o mais novo
+const escolher = (base, novo, velho) => (igual(novo, base) ? velho : novo);
+const FORA = new Set(['id', 'bibliotecaId', 'criadoEm', 'alteradoEm']);
+
+/** Junta duas edições do mesmo livro. `base` é a última versão que os dois lados tinham em comum. */
+export function juntarLivros(base, meu, dele) {
+  const [novo, velho] = meu.alteradoEm >= dele.alteradoEm ? [meu, dele] : [dele, meu], junto = { ...dele };
+  for (const c of Object.keys(meu)) if (!FORA.has(c)) junto[c] = escolher(base[c], novo[c], velho[c]);
+  return junto;
+}
+
+/** Junta listas: entra o que qualquer lado acrescentou, sai o que qualquer lado tirou. */
+function juntarListas(base, novo, velho, id = x => x) {
+  if (igual(novo, base)) return velho;
+  if (igual(velho, base)) return novo;
+  const de = l => new Map(l.map(x => [id(x), x])), b = de(base), n = de(novo), v = de(velho);
+  const comuns = l => l.map(id).filter(k => b.has(k) && n.has(k) && v.has(k)).join('\n');
+  const reordenou = l => comuns(l) !== comuns(base);
+  const [guia, outra] = reordenou(novo) || !reordenou(velho) ? [n, v] : [v, n];
+  return [...guia.keys()].filter(k => outra.has(k) || !b.has(k)).concat([...outra.keys()].filter(k => !guia.has(k) && !b.has(k)))
+    .map(k => (n.has(k) && v.has(k) ? escolher(b.get(k), n.get(k), v.get(k)) : n.get(k) ?? v.get(k)));
+}
+
+/** Junta duas edições da mesma biblioteca: temas, trilhas e móveis item a item. */
+export function juntarBibliotecas(base, minha, dela) {
+  const [n, v] = minha.alteradoEm >= dela.alteradoEm ? [minha, dela] : [dela, minha];
+  const pares = o => Object.entries(o || {}).map(([autor, ano]) => ({ autor, ano }));
+  return {
+    ...dela,
+    nome: escolher(base.nome, n.nome, v.nome),
+    temas: juntarListas(base.temas, n.temas, v.temas),
+    trilhas: juntarListas(base.trilhas, n.trilhas, v.trilhas),
+    moveis: juntarListas(base.moveis, n.moveis, v.moveis, m => m.id),
+    epocas: Object.fromEntries(juntarListas(pares(base.epocas), pares(n.epocas), pares(v.epocas), p => p.autor).map(p => [p.autor, p.ano])),
+  };
+}

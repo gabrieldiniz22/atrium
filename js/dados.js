@@ -1,5 +1,8 @@
 // Tudo o que o app guarda no aparelho. A tela lê da memória; cada mudança vai para o IndexedDB.
-import { novoLivro, novoId, TEMAS_INICIAIS } from './modelo.js';
+import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas } from './modelo.js';
+
+// Cada pasta do site tem os seus dados: uma cópia de teste na mesma conta não mexe nos livros de verdade.
+const NOME = 'estante:' + new URL('..', import.meta.url).pathname;
 
 let banco = null;
 let LIVROS = new Map();
@@ -25,33 +28,42 @@ export function bancoEmMemoria(inicial = {}) {
   };
 }
 
-function bancoIndexedDB(nome = 'estante') {
-  return new Promise((ok, erro) => {
-    const p = indexedDB.open(nome, 1);
-    p.onupgradeneeded = () => { p.result.createObjectStore('livros'); p.result.createObjectStore('kv'); };
-    p.onerror = () => erro(p.error);
-    p.onsuccess = () => {
-      const db = p.result;
-      ok({
-        persistente: true,
-        lerTudo: tabela => new Promise((sim, nao) => {
-          const saida = [], c = db.transaction(tabela).objectStore(tabela).openCursor();
-          c.onerror = () => nao(c.error);
-          c.onsuccess = () => { const r = c.result; if (!r) return sim(saida); saida.push({ chave: r.key, valor: r.value }); r.continue(); };
-        }),
-        gravar: (tabela, pares) => new Promise((sim, nao) => {
-          const t = db.transaction(tabela, 'readwrite');
-          for (const [ch, v] of pares) t.objectStore(tabela).put(v, ch);
-          t.oncomplete = () => sim();
-          t.onerror = t.onabort = () => nao(t.error);
-        }),
-      });
-    };
-  });
+const abrirIndexedDB = nome => new Promise((ok, erro) => {
+  const p = indexedDB.open(nome, 1);
+  p.onupgradeneeded = () => { p.result.createObjectStore('livros'); p.result.createObjectStore('kv'); };
+  p.onerror = () => erro(p.error);
+  p.onsuccess = () => ok(p.result);
+});
+
+async function bancoIndexedDB(nome = NOME) {
+  let db = await abrirIndexedDB(nome);
+  // o iPhone às vezes derruba a conexão com o app em segundo plano: abre outra e repete uma vez
+  const insistir = async fn => {
+    try { return await fn(); } catch (e) {
+      console.warn('banco, segunda tentativa', e);
+      try { db.close(); } catch { /* já estava fechada */ }
+      db = await abrirIndexedDB(nome);
+      return fn();
+    }
+  };
+  return {
+    persistente: true,
+    lerTudo: tabela => insistir(() => new Promise((sim, nao) => {
+      const saida = [], c = db.transaction(tabela).objectStore(tabela).openCursor();
+      c.onerror = () => nao(c.error);
+      c.onsuccess = () => { const r = c.result; if (!r) return sim(saida); saida.push({ chave: r.key, valor: r.value }); r.continue(); };
+    })),
+    gravar: (tabela, pares) => insistir(() => new Promise((sim, nao) => {
+      const t = db.transaction(tabela, 'readwrite');
+      for (const [ch, v] of pares) t.objectStore(tabela).put(v, ch);
+      t.oncomplete = () => sim();
+      t.onerror = t.onabort = () => nao(t.error);
+    })),
+  };
 }
 
 /** Abre os dados. Devolve `{persistente}`; falso quando nada será guardado ao fechar. */
-export async function abrir(adaptador, { canal: nomeCanal = adaptador ? null : 'estante' } = {}) {
+export async function abrir(adaptador, { canal: nomeCanal = adaptador ? null : NOME } = {}) {
   if (adaptador) banco = adaptador;
   else {
     try { banco = await bancoIndexedDB(); } catch (e) { console.error('IndexedDB indisponível', e); banco = bancoEmMemoria(); }
@@ -99,24 +111,31 @@ function avisar(o) { for (const f of [...ouvintes]) { try { f(o); } catch (e) { 
 
 /* ---------- livros ---------- */
 
-const limpo = l => { const { _pendente, ...resto } = l; return structuredClone(resto); };
+// `_pendente`: ainda não chegou ao servidor. `_base`: a última versão que o servidor confirmou, para juntar
+// campo a campo quando outro aparelho mudou o mesmo livro. Os dois ficam só aqui.
+const limpo = l => { const { _pendente, _base, ...resto } = l; return structuredClone(resto); };
+const baseDe = antes => (!antes ? null : antes._pendente ? antes._base ?? null : limpo(antes));
 
 export const livros = () => [...LIVROS.values()].filter(l => !l.apagado).map(limpo);
 export const livro = id => { const l = LIVROS.get(id); return l && !l.apagado ? limpo(l) : null; };
 export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].find(x => !x.apagado && x.isbn === isbn); return l ? limpo(l) : null; };
 
-/** Cria ou altera. Com `id` existente, muda só os campos enviados. Devolve o livro guardado. */
-export async function salvarLivro(dados) { return (await salvarVarios([dados]))[0]; }
+/**
+ * Cria ou altera. Com `id` existente, muda só os campos enviados. Devolve o livro guardado.
+ * `automatico`: a mudança não veio da pessoa (busca nas bases) e perde para o que ela escreveu em outro aparelho.
+ */
+export async function salvarLivro(dados, opcoes) { return (await salvarVarios([dados], opcoes))[0]; }
 
-export const salvarVarios = emOrdem(async varios => {
+export const salvarVarios = emOrdem(async (varios, { automatico = false } = {}) => {
   const agora = Date.now(), novos = [];
   for (const d of varios) {
     const antes = d.id && LIVROS.get(d.id);
     const l = novoLivro({ ...(antes || {}), ...d, bibliotecaId: BIBLIOTECA.id });
     l.criadoEm = antes ? antes.criadoEm : (d.criadoEm || agora);
     // sempre maior que a versão anterior, mesmo com o relógio do aparelho atrasado
-    l.alteradoEm = Math.max(agora, antes ? antes.alteradoEm + 1 : 0);
+    l.alteradoEm = antes && automatico ? antes.alteradoEm + 1 : Math.max(agora, antes ? antes.alteradoEm + 1 : 0);
     l._pendente = true;
+    l._base = baseDe(antes);
     novos.push(l);
   }
   await banco.gravar('livros', novos.map(l => [l.id, l]));
@@ -131,11 +150,11 @@ export async function restaurarLivro(id) { return LIVROS.has(id) ? salvarLivro({
 
 /* ---------- biblioteca e preferências ---------- */
 
-export const biblioteca = () => { const { _pendente, ...b } = BIBLIOTECA; return structuredClone(b); };
+export const biblioteca = () => limpo(BIBLIOTECA);
 
 export const salvarBiblioteca = emOrdem(async parcial => {
   const { id, ...resto } = parcial;
-  const b = { ...BIBLIOTECA, ...structuredClone(resto), alteradoEm: Math.max(Date.now(), BIBLIOTECA.alteradoEm + 1), _pendente: true };
+  const b = { ...BIBLIOTECA, ...structuredClone(resto), alteradoEm: Math.max(Date.now(), BIBLIOTECA.alteradoEm + 1), _pendente: true, _base: baseDe(BIBLIOTECA) };
   await banco.gravar('kv', [['biblioteca', b]]);
   BIBLIOTECA = b;
   contar({ biblioteca: b });
@@ -159,29 +178,50 @@ export const pendentes = () => ({
   biblioteca: BIBLIOTECA._pendente ? biblioteca() : null,
 });
 
+/** O que muda em um registro quando o servidor confirma `e`. Devolve null quando nada muda. */
+function confirmado(l, e) {
+  if (!l?._pendente) return null;
+  if (l.alteradoEm === e.alteradoEm) return { ...l, _pendente: false, _base: null };
+  // mudou de novo depois do envio: continua pendente, agora em cima do que o servidor já tem
+  return e.alteradoEm > (l._base?.alteradoEm ?? -1) ? { ...l, _base: e } : null;
+}
+
 /** `enviados`: o mesmo formato de `pendentes()`. Só confirma o que não mudou depois do envio. */
 export const marcarEnviados = emOrdem(async enviados => {
   const pares = [];
   for (const e of enviados.livros || []) {
-    const l = LIVROS.get(e.id);
-    if (l && l._pendente && l.alteradoEm === e.alteradoEm) pares.push([l.id, { ...l, _pendente: false }]);
+    const l = confirmado(LIVROS.get(e.id), e);
+    if (l) pares.push([l.id, l]);
   }
   if (pares.length) { await banco.gravar('livros', pares); for (const [id, l] of pares) LIVROS.set(id, l); contar({ livros: pares.map(p => p[1]) }); }
-  if (enviados.biblioteca && BIBLIOTECA._pendente && BIBLIOTECA.alteradoEm === enviados.biblioteca.alteradoEm) {
-    const b = { ...BIBLIOTECA, _pendente: false };
+  const b = enviados.biblioteca && confirmado(BIBLIOTECA, enviados.biblioteca);
+  if (b) {
     await banco.gravar('kv', [['biblioteca', b]]);
     BIBLIOTECA = b;
     contar({ biblioteca: b });
   }
 });
 
-/** Junta o que veio de outro aparelho: para cada registro, vale o `alteradoEm` maior. */
+/**
+ * Junta o que veio de outro aparelho. Se o registro também mudou aqui e há uma versão em comum, junta campo a campo
+ * e o resultado sobe de novo; nos outros casos vale o `alteradoEm` maior.
+ */
 export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = null }) => {
   let mudou = false, mudouB = false;
-  if (b && b.id) {
+  const mudouNosDois = (meu, dele) => meu?._pendente && meu._base && dele.alteradoEm > meu._base.alteradoEm;
+  const juntar = (fn, meu, dele) => {
+    const junto = fn(meu._base, limpo(meu), dele);
+    return igual(junto, dele) ? { ...dele, _pendente: false, _base: null }
+      : { ...junto, alteradoEm: Math.max(meu.alteradoEm, dele.alteradoEm) + 1, _pendente: true, _base: dele };
+  };
+  if (b && b.id === BIBLIOTECA.id && mudouNosDois(BIBLIOTECA, b)) {
+    const fica = juntar(juntarBibliotecas, BIBLIOTECA, structuredClone(b));
+    await banco.gravar('kv', [['biblioteca', fica]]);
+    BIBLIOTECA = fica; mudouB = true;
+  } else if (b && b.id) {
     const outra = b.id !== BIBLIOTECA.id, maisNova = (b.alteradoEm || 0) > BIBLIOTECA.alteradoEm;
     if (outra || maisNova) {
-      const fica = maisNova ? { ...BIBLIOTECA, ...structuredClone(b), _pendente: false } : { ...BIBLIOTECA, id: b.id, _pendente: true };
+      const fica = maisNova ? { ...BIBLIOTECA, ...structuredClone(b), _pendente: false, _base: null } : { ...BIBLIOTECA, id: b.id, _pendente: true, _base: null };
       await banco.gravar('kv', [['biblioteca', fica]]);
       BIBLIOTECA = fica; mudouB = true;
       if (outra) {
@@ -194,10 +234,11 @@ export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = nul
   const pares = [];
   for (const v of vindos) {
     if (!v || !v.id) continue;
-    const meu = LIVROS.get(v.id);
-    if (meu && meu.alteradoEm >= v.alteradoEm) continue;
-    const l = { ...novoLivro(v), bibliotecaId: BIBLIOTECA.id, _pendente: false };
-    pares.push([l.id, l]);
+    const meu = LIVROS.get(v.id), veio = { ...novoLivro(v), bibliotecaId: BIBLIOTECA.id };
+    if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarLivros, meu, veio)]);
+    else if (!meu || meu.alteradoEm < v.alteradoEm) pares.push([v.id, { ...veio, _pendente: false, _base: null }]);
+    // o daqui vale, mas agora se sabe o que o servidor tem: a próxima edição do outro lado se junta em cima disto
+    else if (meu._pendente && !meu._base) pares.push([v.id, { ...meu, _base: veio }]);
   }
   if (pares.length) {
     await banco.gravar('livros', pares);

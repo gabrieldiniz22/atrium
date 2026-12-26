@@ -135,3 +135,5 @@ dialog.folha > header { display: flex; align-items: center; justify-content: spa
 @media (min-width: 860px) { #aviso { bottom: 24px; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.alerta { max-width: none; margin-bottom: 16px; padding: 12px 14px; border-left: 5px solid var(--fita); background: var(--papel); font-weight: 560; }

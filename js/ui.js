@@ -63,14 +63,29 @@ export function aviso(texto, { acao, tempo } = {}) {
   relogio = setTimeout(() => el.classList.remove('visivel'), tempo || (acao ? 7000 : 3500));
 }
 
-/** Abre uma folha (embaixo no celular, no centro no computador). Devolve {el, fechar}. */
-export function abrirFolha(titulo, conteudo, { aoFechar } = {}) {
+/**
+ * Abre uma folha (embaixo no celular, no centro no computador). Devolve {el, fechar}.
+ * `mudou()` diz se há algo escrito e não guardado: aí tocar fora não fecha, e fechar pergunta antes.
+ */
+export function abrirFolha(titulo, conteudo, { aoFechar, mudou } = {}) {
+  let perguntando = false;
+  const tentarFechar = async () => {
+    if (perguntando) return;
+    perguntando = true;
+    const pode = !mudou?.() || await confirmar('Fechar sem guardar?', 'O que você escreveu aqui será perdido.', 'Fechar sem guardar');
+    perguntando = false;
+    if (pode && d.open) d.close();
+  };
   const idT = 'f' + ++contador;
   const d = h('dialog', { class: 'folha', 'aria-labelledby': idT },
     h('header', {}, h('h2', { id: idT }, titulo),
-      h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Fechar', onclick: () => d.close() }, icone('fechar'))),
+      h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Fechar', onclick: tentarFechar }, icone('fechar'))),
     h('div', { class: 'folha-corpo' }, conteudo));
-  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  // só fecha quando o toque começa e termina fora: arrastar para selecionar um texto não conta
+  let comecouFora = false;
+  d.addEventListener('pointerdown', e => { comecouFora = e.target === d; });
+  d.addEventListener('click', e => { if (e.target === d && comecouFora && !mudou?.()) d.close(); });
+  d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); tentarFechar(); } });
   d.addEventListener('close', () => {
     const av = d.querySelector('#aviso'); if (av) document.body.append(av);
     d.remove(); aoFechar?.();

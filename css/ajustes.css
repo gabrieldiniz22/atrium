@@ -1,0 +1,48 @@
+/* Ajustes: uma lista calma, separada por linhas. No computador, o título de cada parte fica à esquerda. */
+.aj-secoes { display: grid; max-width: 1000px; }
+.aj-secao { display: grid; gap: 14px; padding: 24px 0; border-top: 1px solid var(--linha); min-width: 0; }
+.aj-secao:first-child { border-top: 0; padding-top: 8px; }
+.aj-titulo { display: grid; gap: 6px; align-content: start; }
+.aj-titulo p { color: var(--tinta-2); font-size: 15px; }
+.aj-corpo { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.aj-situacao { font-size: 18px; font-weight: 560; overflow-wrap: anywhere; }
+.aj-erro { color: var(--erro); }
+.aj-erro:empty, .aj-corpo > p:empty, .aj-fora:empty { display: none; }
+.aj-mais > p { color: var(--tinta-2); font-size: 15px; }
+.aj-mais summary, .aj-separado summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+.aj-opcoes { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 16px; }
+.aj-opcoes li { display: grid; gap: 6px; justify-items: start; }
+.aj-opcoes p { color: var(--tinta-2); font-size: 15px; }
+
+.aj-linha { display: flex; gap: 10px; max-width: 520px; }
+.aj-linha input { flex: 1; }
+.aj-forma { display: grid; gap: 14px; min-width: 0; }
+.aj-separado > div { display: grid; gap: 14px; padding-top: 8px; }
+
+.aj-lista { list-style: none; margin: 0; padding: 0; max-width: 520px; }
+.aj-lista li { display: flex; align-items: center; border-bottom: 1px solid var(--linha); min-width: 0; }
+.aj-item { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 48px; padding: 11px 6px 11px 0; }
+button.aj-item { background: none; border: 0; border-radius: 0; text-align: left; font-weight: 500; }
+button.aj-item:hover span { text-decoration: underline; text-underline-offset: 3px; }
+button.aj-item:active { transform: none; }
+.aj-item span { overflow-wrap: anywhere; }
+.aj-item small { white-space: nowrap; font-weight: 400; }
+.aj-lista .so-icone { color: var(--tinta-2); flex: none; }
+.aj-lista .so-icone:disabled { opacity: .25; }
+.aj-vazio { padding: 12px 0; color: var(--tinta-2); }
+.aj-fora { display: grid; gap: 8px; justify-items: start; }
+
+.aj-epoca { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 150px; max-width: 520px; align-items: end; }
+.aj-antes { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.aj-fim { justify-content: space-between; }
+
+.aj-outro { display: grid; gap: 18px; min-width: 0; }
+.aj-outro > div { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.aj-qr { width: min(100%, 290px); height: auto; justify-self: center; border-radius: var(--raio); }
+.aj-atencao { font-weight: 600; }
+.aj-nota { display: grid; gap: 10px; justify-items: start; padding-left: 12px; border-left: 3px solid var(--linha); }
+
+@media (min-width: 860px) {
+  .aj-secao { grid-template-columns: 250px minmax(0, 1fr); gap: 40px; padding: 30px 0; }
+  .aj-outro { grid-template-columns: 290px minmax(0, 1fr); align-items: start; }
+}

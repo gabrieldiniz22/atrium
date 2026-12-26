@@ -5,20 +5,21 @@
    Mudou qualquer arquivo do app? Execute `npm run versao`: é a VERSAO nova que faz os aparelhos baixarem tudo de novo.
    Arquivo novo entra em ARQUIVOS; testes/sincronizacao.test.js confere. */
 'use strict';
-const VERSAO = 'b52985692c';
+const VERSAO = 'f71ce98384';
 const ARQUIVOS = [
   './',
   './manifest.json',
-  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css', './css/ligar.css', './css/trilhas.css', './css/atrio.css',
+  './css/base.css', './css/adicionar.css', './css/estante.css', './css/ajustes.css', './css/ligar.css', './css/trilhas.css', './css/aprendizados.css', './css/atrio.css',
   './fontes/junicode-romana.woff2', './fontes/ysabeau.woff2', './imagens/cupula.webp',
   './icones/icone.svg', './icones/apple-touch-icon.png', './icones/icone-192.png', './icones/icone-512.png', './icones/icone-mascara-512.png',
   './js/app.js', './js/modelo.js', './js/dados.js', './js/ui.js',
   './js/busca.js', './js/leitor.js', './js/cor.js', './js/importar.js',
-  './js/ordenar.js', './js/epocas.js', './js/arrumar.js', './js/trilhas.js', './js/vitrine.js',
-  './js/sincronizar.js', './js/copia.js', './js/instalar.js', './js/qr.js', './js/ligar.js', './js/luz.js', './js/exemplo.js',
+  './js/ordenar.js', './js/epocas.js', './js/arrumar.js', './js/trilhas.js', './js/questoes.js', './js/vitrine.js',
+  './js/sincronizar.js', './js/copia.js', './js/instalar.js', './js/qr.js', './js/ligar.js', './js/luz.js', './js/exemplo.js', './js/arquivos.js',
   './js/atrio/acervo.js', './js/atrio/arquitetura.js', './js/atrio/cena.js', './js/atrio/encadernar.js', './js/atrio/figuras.js', './js/atrio/glsl.js', './js/atrio/jardim.js',
   './js/atrio/marmore.js', './js/atrio/mosaico.js', './js/atrio/paginas.js', './js/atrio/planta.js', './js/atrio/tempo.js', './js/atrio/volume.js',
   './js/telas/estante.js', './js/telas/atrio.js', './js/telas/adicionar.js', './js/telas/ficha.js', './js/telas/arrumar.js', './js/telas/ajustes.js', './js/telas/pecas.js', './js/telas/completar.js', './js/telas/trilhas.js', './js/telas/passo.js', './js/telas/tabua.js',
+  './js/telas/aprendizados.js', './js/telas/pergunta.js', './js/telas/voz.js',
   './vendor/html5-qrcode.min.js', './vendor/three.min.js',
 ];
 

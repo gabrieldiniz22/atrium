@@ -37,6 +37,8 @@ var COLUNAS_LIVROS = [
 // posição das colunas, contando a partir de 1
 var B = { id: 1, nome: 2, resumo: 3, dados: 4, alteradoEm: 5, recebidoEm: 6 };
 var L = { local: 14, id: 15, biblioteca: 16, alteradoEm: 17, recebidoEm: 18, apagado: 19, dados: 20 };
+// tema de perguntas: aparelho que ainda não conhece este tipo o gravaria como livro em branco
+var QUESTOES = 'questoes-';
 var STATUS = { quero: 'Quero ler', lendo: 'Lendo', lido: 'Lido' };
 
 /* ---------- entrada pela internet ---------- */
@@ -73,7 +75,7 @@ function atender_(e) {
   return comTrava_(function () {
     var bib = acharPorChave_(planilha, p.chave);   // de novo, agora sem ninguém gravando ao mesmo tempo
     if (!bib) return falha_('CHAVE_INVALIDA');
-    return sincronizar_(planilha, bib, Number(p.desde) || 0, livros, p.biblioteca, p.juntar === true);
+    return sincronizar_(planilha, bib, Number(p.desde) || 0, livros, p.biblioteca, p.juntar === true, Array.isArray(p.tipos) && p.tipos.indexOf('questoes') >= 0);
   }) || falha_('OCUPADO');
 }
 
@@ -92,7 +94,8 @@ function comTrava_(fn) {
 
 // `juntar`: o aparelho sabe juntar duas edições. O que mudou aqui depois de `desde` ele ainda não viu, então nada é
 // gravado por cima: volta em `conflitos`, com a versão daqui na resposta, e o aparelho manda de novo já junto.
-function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar) {
+// `leQuestoes`: o aparelho conhece os temas de perguntas. A quem não conhece, eles não vão, e o que volta estragado não entra.
+function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar, leQuestoes) {
   var aba = planilha.getSheetByName(ABA_LIVROS);
   var tecnicas = lerTecnicas_(aba);
   var carimbo = ultimoCarimbo_(planilha, tecnicas);
@@ -125,6 +128,7 @@ function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar) {
   vindos.forEach(function (v) {
     var id = v && typeof v === 'object' ? texto_(v.id) : '';
     if (!id || id.length > 100 || !(Number(v.alteradoEm) > 0)) { recusados.push({ id: id, motivo: 'INVALIDO' }); return; }
+    if (id.indexOf(QUESTOES) === 0 && v.tipo !== 'questoes') return;
     v.bibliotecaId = bib.id;
     delete v._pendente;
     if (JSON.stringify(v).length > MAX_CELULA) { recusados.push({ id: id, motivo: 'GRANDE' }); return; }
@@ -153,7 +157,7 @@ function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar) {
 
   // resposta: o que mudou depois de `desde`, em ordem de carimbo, até encher a página
   var fila = tecnicas.filter(function (t) {
-    return t.biblioteca === bib.id && t.id && !jaTem[t.id] && (t.recebidoEm > desde || perdeu[t.id]);
+    return t.biblioteca === bib.id && t.id && (leQuestoes || String(t.id).indexOf(QUESTOES) !== 0) && !jaTem[t.id] && (t.recebidoEm > desde || perdeu[t.id]);
   }).sort(function (a, b) { return a.recebidoEm - b.recebidoEm; });
   var pagina = fila.slice(0, PAGINA_LIVROS), dados = lerDados_(aba, pagina);
   var livros = [], tamanho = 0, ate = 0;
@@ -252,6 +256,7 @@ function lerDados_(aba, itens) {
 
 function linhaDoLivro_(v, bibliotecaId, recebidoEm, moveis) {
   if (v.tipo === 'trilha') v = comoLinha_(v);
+  if (v.tipo === 'questoes') v = comoLinhaDeTema_(v);
   return [
     texto_(v.titulo), (Array.isArray(v.autores) ? v.autores : []).map(texto_).join(', '), texto_(v.tema),
     STATUS[v.status] || texto_(v.situacao), texto_(v.trilha), texto_(v.isbn), numero_(v.altura), numero_(v.largura), numero_(v.espessura),
@@ -266,6 +271,15 @@ function comoLinha_(t) {
   return {
     titulo: 'Trilha: ' + texto_(t.nome), situacao: t.encerradaEm ? 'Encerrada' : 'Aberta', trilha: passos.join(', ').slice(0, 1000),
     id: t.id, alteradoEm: t.alteradoEm, apagado: t.apagado, original: t
+  };
+}
+
+/** O tema de perguntas também: o nome no título e as perguntas, na ordem, na coluna da trilha. */
+function comoLinhaDeTema_(n) {
+  var perguntas = (Array.isArray(n.perguntas) ? n.perguntas : []).map(function (p, i) { return (i + 1) + '. ' + texto_(p && p.texto); });
+  return {
+    titulo: 'Perguntas: ' + texto_(n.nome), trilha: perguntas.join(' ').slice(0, 1000),
+    id: n.id, alteradoEm: n.alteradoEm, apagado: n.apagado, original: n
   };
 }
 

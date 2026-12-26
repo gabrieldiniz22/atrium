@@ -1,9 +1,9 @@
 // A ficha do livro: tudo editável, guardado a cada campo, sem botão de salvar.
 import { h, icone, aviso, abrirFolha, campo } from '../ui.js';
 import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js';
-import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, aoMudar } from '../dados.js';
+import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, questoes, livros, aoMudar } from '../dados.js';
 import { dizerLugar, novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
-import { completarLivro, desconhecido, emFila } from '../busca.js';
+import { completarLivro, desconhecido, emFila, livroDasBases, perguntasDoLivro } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
 import { capaDe, cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
 export { lombada, semTitulo };
@@ -165,6 +165,16 @@ export function abrirFicha(id) {
   }
   pintarTrilhas(); partes.push(pintarTrilhas);
 
+  /* ---------- perguntas ---------- */
+
+  const ajuda = h('ul', { class: 'ap-ajuda' }), respostas = h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Perguntas que este livro ajuda a responder'), ajuda);
+  function pintarPerguntas() {
+    const quais = perguntasDoLivro(id, questoes(), livroDasBases(livros()));
+    respostas.hidden = !quais.length;
+    ajuda.replaceChildren(...quais.map(x => h('li', {}, h('a', { href: `#aprendizados?n=${encodeURIComponent(x.tema.id)}&p=${encodeURIComponent(x.pergunta.id)}`, onclick: () => folha.fechar() }, x.pergunta.texto))));
+  }
+  pintarPerguntas(); partes.push(pintarPerguntas);
+
   /* ---------- medidas ---------- */
 
   const medida = (rotulo, nome, maximo) => texto(rotulo, nome, {
@@ -246,6 +256,7 @@ export function abrirFicha(id) {
     opcoes('Leitura', 'status', Object.entries(STATUS), ''),
     opcoes('Uso', 'uso', Object.entries(USOS).map(([v, n]) => [Number(v), n]), 0),
     h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Trilhas de leitura'), nasTrilhas, h('div', { class: 'acoes' }, porNaTrilha), escolherTrilha),
+    respostas,
     h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Medidas em centímetros'), formato.el,
       h('div', { class: 'fi-medidas' }, medida('Altura', 'altura', 100), medida('Largura', 'largura', 100), medida('Espessura', 'espessura', 30))),
     cor.el,

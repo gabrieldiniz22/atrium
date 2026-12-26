@@ -36,6 +36,14 @@ const TRACOS = {
   afastar: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   virar: 'M4 5h5v14H4zM13 5h7v14h-7M13 5v14M16 9h1.5',
   sala: 'M4 20.5V11a8 8 0 0 1 16 0v9.5M2.5 20.5h19M8.5 20.5V12a3.5 3.5 0 0 1 7 0v8.5',
+  aprendizados: 'M12 6.6C9.6 4.9 6.6 4.4 3 4.6v13.5c3.6-.2 6.6.3 9 2 2.4-1.7 5.4-2.2 9-2V4.6c-3.6-.2-6.6.3-9 2zM12 6.6v13.5',
+  pontos: 'M4.6 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17.4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+  ordenar: 'M4 7h16M7 12h10M10 17h4',
+  voz: 'M4 5h16v11h-8.5L7 20v-4H4z',
+  trazer: 'M12 4v11M7.5 10.8 12 15.3l4.5-4.5M5 20h14',
+  levar: 'M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 20h14',
+  editar: 'M4 20l1-4.6L16.2 4.2l3.6 3.6L8.6 19zM14 6.4l3.6 3.6',
+  rever: 'M7 4h10v16l-5-4.2L7 20z',
   apagar: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
 };
 export function icone(nome, tamanho = 24) {
@@ -100,6 +108,29 @@ export function abrirFolha(titulo, conteudo, { aoFechar, mudou, perda = 'O que v
   document.body.append(d);
   d.showModal();
   return { el: d, fechar: () => d.open && d.close() };
+}
+
+/**
+ * Liga um botão ao painel suspenso que ele abre. Fecha com Escape, com um toque fora ou quando o foco sai dos dois.
+ * O painel vem logo depois do botão na página: a tecla Tab entra nele. Devolve {abrir(sim)}.
+ */
+export function suspenso(botao, painel, { aoAbrir } = {}) {
+  painel.id ||= 'p' + ++contador;
+  painel.classList.add('painel-suspenso');
+  botao.setAttribute('aria-controls', painel.id); botao.setAttribute('aria-expanded', 'false');
+  const aberto = () => painel.classList.contains('aberto'), dentro = alvo => alvo instanceof Node && (painel.contains(alvo) || botao.contains(alvo));
+  const fora = e => { if (!botao.isConnected) return abrir(false); if (!dentro(e.target)) abrir(false); };
+  const tecla = e => { if (e.key !== 'Escape' || !aberto()) return; e.preventDefault(); e.stopPropagation(); const volta = painel.contains(document.activeElement); abrir(false); if (volta) botao.focus(); };
+  function abrir(sim) {
+    if (sim === aberto()) return;
+    painel.classList.toggle('aberto', sim); botao.setAttribute('aria-expanded', String(sim));
+    document[sim ? 'addEventListener' : 'removeEventListener']('pointerdown', fora, true);
+    document[sim ? 'addEventListener' : 'removeEventListener']('keydown', tecla, true);
+    if (sim) aoAbrir?.();
+  }
+  botao.addEventListener('click', () => abrir(!aberto()));
+  for (const x of [botao, painel]) x.addEventListener('focusout', e => { if (e.relatedTarget && !dentro(e.relatedTarget)) abrir(false); });
+  return { abrir };
 }
 
 /** Pergunta de sim ou não. O botão diz o que vai acontecer. */

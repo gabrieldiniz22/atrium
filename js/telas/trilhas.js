@@ -1,11 +1,11 @@
 // Trilhas: todas, uma, e olhar para trás.
 import { h, icone, aviso, curto, semInterromper, trocarFilhos } from '../ui.js';
 import { novoLivro, medidasDe } from '../modelo.js';
-import { livros, trilha as lerTrilha, trilhas, biblioteca, salvarVarios, aoMudar } from '../dados.js';
+import { livros, trilha as lerTrilha, trilhas, biblioteca, questoes, salvarVarios, aoMudar } from '../dados.js';
 import * as T from '../trilhas.js';
 import { trilhaSugerida } from '../vitrine.js';
 import { ondeEncontrar } from '../arrumar.js';
-import { mesmoLivro } from '../busca.js';
+import { livroDasBases, mesmoLivro, perguntasDoLivro } from '../busca.js';
 import { preencherLombada } from './estante.js';
 import { criarCena, descreverCena, noComputador } from './tabua.js';
 import { criarMosaico } from '../atrio/mosaico.js';
@@ -132,7 +132,10 @@ function telaTrilha(el, id) {
     c.addEventListener('change', salvar);
     frase = { salvar, atualizar: () => { const agora = t.passos.find(y => y.id === p.id); if (!agora) { guardada.replaceChildren(); frase = null; } else if (!mexeu && document.activeElement !== c) c.value = agora[nome]; } };
     const idC = 'tr-frase'; c.id = idC;
-    guardada.replaceChildren(h('div', { class: 'campo' }, h('label', { for: idC }, rotulo), c));
+    // terminou o livro: as perguntas em que ele ajuda aparecem como convite, sem segurar o passo seguinte
+    const ajuda = nome === 'nota' && p.livroId ? perguntasDoLivro(p.livroId, questoes(), livroDasBases(livros())).slice(0, 4) : [];
+    guardada.replaceChildren(h('div', { class: 'campo' }, h('label', { for: idC }, rotulo), c),
+      ajuda.length ? h('div', {}, h('p', {}, 'Este livro ajuda a responder. Quer rever?'), h('ul', { class: 'ap-ajuda' }, ajuda.map(x => h('li', {}, h('a', { href: `#aprendizados?n=${encodeURIComponent(x.tema.id)}&p=${encodeURIComponent(x.pergunta.id)}` }, x.pergunta.texto))))) : '');
   }
 
   function bloco(p, trecho) {

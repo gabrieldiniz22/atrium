@@ -4,6 +4,7 @@ import * as D from '../dados.js';
 import { semAcento } from '../modelo.js';
 import * as S from '../sincronizar.js';
 import { exportarCSV, exportarTrilhasCSV, exportarJSON, importarJSON } from '../copia.js';
+import { baixar as baixarArquivos } from '../arquivos.js';
 import { matrizQR } from '../qr.js';
 import { LUZES, luzEscolhida, escolherLuz } from '../luz.js';
 import { podeInstalar, instalado, instalar, aoMudarOferta, ehIPhone } from '../instalar.js';
@@ -344,14 +345,7 @@ function parteEpocas() {
 
 /* ---------- cópia de segurança ---------- */
 
-async function baixar(nome, conteudo, tipo) {
-  const arquivo = new File([conteudo], nome, { type: tipo });
-  // no app da tela inicial do iPhone o link de baixar abre uma página sem volta; lá, o certo é Compartilhar
-  if (ehIPhone() && instalado() && navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); } catch { /* a pessoa desistiu */ } return; }
-  const url = URL.createObjectURL(arquivo), a = h('a', { href: url, download: nome });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
+const baixar = (nome, conteudo, tipo) => baixarArquivos([{ nome, conteudo, tipo }]);
 
 function parteCopia() {
   const dia = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
@@ -363,13 +357,14 @@ function parteCopia() {
     if (!f) return;
     dizer('');
     const texto = await f.text();
-    if (!await confirmar('Trazer uma cópia', 'Entram os livros e as trilhas da cópia que faltam aqui, inclusive o que você apagou depois dela. O que você mudou depois dela fica como está.', 'Trazer')) return;
+    if (!await confirmar('Trazer uma cópia', 'Entram os livros, as trilhas e as perguntas da cópia que faltam aqui, inclusive o que você apagou depois dela. O que você mudou depois dela fica como está.', 'Trazer')) return;
     try {
       const c = await importarJSON(texto);
       dizer([c.novos ? quantos(c.novos, 'livro entrou', 'livros entraram') : 'Nenhum livro novo',
         c.atualizados && quantos(c.atualizados, 'foi atualizado', 'foram atualizados'),
         c.iguais && quantos(c.iguais, 'já estava aqui', 'já estavam aqui'),
         c.trilhas && quantos(c.trilhas, 'trilha entrou', 'trilhas entraram'),
+        c.temas && quantos(c.temas, 'tema de perguntas entrou', 'temas de perguntas entraram'),
         c.repetidos && `${c.repetidos} com ISBN ou título repetido ${c.repetidos === 1 ? 'ficou' : 'ficaram'} de fora`].filter(Boolean).join(', ') + '.');
     } catch (e) { dizer(e.message, true); }
   } });

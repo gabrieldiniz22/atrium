@@ -2,8 +2,9 @@
 import * as D from './dados.js';
 import { novoLivro, semAcento, STATUS, USOS, TEMAS_INICIAIS } from './modelo.js';
 import { novaTrilha, lugarNasTrilhas, trilhasDeLista, trechosDe, nomeDoPasso, nomeDoTrecho, SITUACAO, NOME_PARA } from './trilhas.js';
+import { novaNota } from './questoes.js';
 
-const VERSAO = 2;   // a 1 guardava a trilha como dois campos do livro
+const VERSAO = 3;   // a 1 guardava a trilha como dois campos do livro; a 3 traz os temas de perguntas
 const textos = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))];
 const medida = v => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -82,7 +83,7 @@ export function exportarTrilhasCSV(trilhas, livros) {
 /* ---------- JSON ---------- */
 
 /** Tudo da biblioteca em um arquivo. A chave e o endereço da planilha ficam de fora. */
-export const exportarJSON = () => JSON.stringify({ app: 'estante', versao: VERSAO, exportadoEm: new Date().toISOString(), biblioteca: D.biblioteca(), livros: D.livros(), trilhas: D.trilhas() }, null, 1);
+export const exportarJSON = () => JSON.stringify({ app: 'estante', versao: VERSAO, exportadoEm: new Date().toISOString(), biblioteca: D.biblioteca(), livros: D.livros(), trilhas: D.trilhas(), questoes: D.questoes() }, null, 1);
 
 function conferir(texto) {
   let a;
@@ -95,7 +96,7 @@ function conferir(texto) {
 
 /**
  * Junta uma cópia com o que está no aparelho. Livro que falta entra; livro que existe só muda se a cópia for mais nova.
- * Livro com outro id e ISBN que já estava na estante não entra. Devolve {novos, atualizados, iguais, repetidos, trilhas}.
+ * Livro com outro id e ISBN que já estava na estante não entra. Devolve {novos, atualizados, iguais, repetidos, trilhas, temas}.
  * Arquivo inválido lança um erro com a mensagem para a pessoa, antes de mexer em qualquer coisa.
  */
 export async function importarJSON(texto) {
@@ -104,7 +105,7 @@ export async function importarJSON(texto) {
   const porId = new Map(atuais.map(l => [l.id, l]));
   const assinatura = l => l.isbn || semAcento(l.titulo + '|' + l.autores.join('|'));
   const jaTem = new Set(atuais.map(assinatura));
-  const conta = { novos: 0, atualizados: 0, iguais: 0, repetidos: 0, trilhas: 0 };
+  const conta = { novos: 0, atualizados: 0, iguais: 0, repetidos: 0, trilhas: 0, temas: 0 };
   const doMesmo = new Map(atuais.map(l => [assinatura(l), l.id])), religar = new Map(), antigos = [];   // id na cópia para id daqui
   const entram = new Map();
   for (const cru of a.livros) {
@@ -127,13 +128,14 @@ export async function importarJSON(texto) {
   // salvarVarios, e não mesclar: assim o que entrou também sobe para a planilha
   if (entram.size) await D.salvarVarios([...entram.values()]);
 
-  const minhas = new Map(D.trilhas().map(t => [t.id, t]));
-  const trazidas = (Array.isArray(a.trilhas) ? a.trilhas : []).filter(t => t && typeof t === 'object' && !Array.isArray(t)).map(novaTrilha)
-    .filter(t => !t.apagado && !(minhas.get(t.id)?.alteradoEm >= t.alteradoEm))
-    .map(t => ({ ...t, passos: t.passos.map(p => (religar.get(p.livroId) ? { ...p, livroId: religar.get(p.livroId) } : p)) }));
+  const minhas = new Map([...D.trilhas(), ...D.questoes()].map(t => [t.id, t])), religado = x => (religar.get(x.livroId) ? { ...x, livroId: religar.get(x.livroId) } : x);
+  const maisNovos = (lista, fazer) => (Array.isArray(lista) ? lista : []).filter(t => t && typeof t === 'object' && !Array.isArray(t)).map(fazer).filter(t => !t.apagado && !(minhas.get(t.id)?.alteradoEm >= t.alteradoEm));
+  const trazidas = maisNovos(a.trilhas, novaTrilha).map(t => ({ ...t, passos: t.passos.map(religado) }));
+  const temas = maisNovos(a.questoes, novaNota).map(n => ({ ...n, perguntas: n.perguntas.map(p => ({ ...p, bases: p.bases.map(religado) })) }));
   // cópia da versão 1: a trilha era um nome e um número no livro
   const deAntes = trilhasDeLista(antigos.map(i => ({ ...i, livro: D.livro(religar.get(i.de.id) || i.de.id) })), D.trilhas());
   conta.trilhas = trazidas.length + deAntes.length;
-  if (conta.trilhas) await D.salvarVarios([...trazidas, ...deAntes]);
+  conta.temas = temas.length;
+  if (conta.trilhas || conta.temas) await D.salvarVarios([...trazidas, ...deAntes, ...temas]);
   return conta;
 }

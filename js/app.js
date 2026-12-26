@@ -1,11 +1,12 @@
-// Abre os dados e troca de tela pelo endereço (#estante, #trilhas, #adicionar, #arrumar, #ajustes).
+// Abre os dados e troca de tela pelo endereço (#estante, #trilhas, #aprendizados, #adicionar, #arrumar, #ajustes).
 import { abrir } from './dados.js';
-import { h, icone } from './ui.js';
+import { h, icone, suspenso } from './ui.js';
 import { iniciarLuz } from './luz.js';
 
 const TELAS = {
   estante: { nome: 'Estante', carregar: () => import('./telas/estante.js') },
   trilhas: { nome: 'Trilhas', carregar: () => import('./telas/trilhas.js') },
+  aprendizados: { nome: 'Aprendizados', carregar: () => import('./telas/aprendizados.js') },
   adicionar: { nome: 'Adicionar', carregar: () => import('./telas/adicionar.js') },
   arrumar: { nome: 'Arrumar', carregar: () => import('./telas/arrumar.js') },
   ajustes: { nome: 'Ajustes', carregar: () => import('./telas/ajustes.js') },
@@ -13,7 +14,21 @@ const TELAS = {
 
 const palco = document.getElementById('palco');
 const nav = document.getElementById('navegacao');
-nav.append(h('span', { class: 'marca', 'aria-hidden': 'true' }, 'Atrium'), ...Object.entries(TELAS).map(([id, t]) => h('a', { href: '#' + id, 'data-tela': id }, icone(id), h('span', {}, t.nome))));
+/* O menu é uma cápsula suspensa. No celular, embaixo: três telas, "Mais" com as outras duas e o botão redondo de adicionar.
+   No computador, em cima, e as cinco cabem na cápsula: o painel de "Mais" se desfaz dentro dela. */
+const ligacao = (id, classe) => h('a', { href: '#' + id, 'data-tela': id, class: classe }, icone(id === 'adicionar' ? 'mais' : id), h('span', {}, TELAS[id].nome));
+const realce = h('span', { class: 'nav-realce', 'aria-hidden': 'true' }), mais = h('button', { type: 'button', class: 'nav-abre' }, icone('pontos'), h('span', {}, 'Mais'));
+const outras = h('div', { class: 'nav-outras' }, ligacao('arrumar'), ligacao('ajustes')), menu = suspenso(mais, outras);
+nav.append(h('span', { class: 'marca', 'aria-hidden': 'true' }, 'Atrium'),
+  h('div', { class: 'nav-capsula' }, realce, ligacao('estante'), ligacao('trilhas'), ligacao('aprendizados'), mais, outras), ligacao('adicionar', 'nav-adicionar'));
+/** Leva o realce até a tela de agora. Em "Mais" quando ela está lá dentro. */
+function realcar() {
+  const a = nav.querySelector('.nav-capsula [aria-current]'), alvo = a && (outras.contains(a) && mais.offsetWidth ? mais : a);
+  mais.classList.toggle('nav-aqui', alvo === mais);
+  realce.style.opacity = alvo ? 1 : 0;
+  if (alvo) { realce.style.transform = `translateX(${alvo.offsetLeft}px)`; realce.style.width = alvo.offsetWidth + 'px'; }
+}
+new ResizeObserver(realcar).observe(nav.querySelector('.nav-capsula'));
 
 // as capas são desenhadas em tela: a letra precisa estar pronta antes
 for (const f of ['400 20px', '500 20px']) document.fonts?.load(f + ' Junicode').catch(() => {});
@@ -36,6 +51,7 @@ async function ir() {
   // folha aberta pela tela anterior não fica por cima da nova
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const a of nav.querySelectorAll('a')) a.dataset.tela === tela ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  menu.abrir(false); realcar();
   document.title = TELAS[tela].nome + ' | Atrium';
   const el = h('div', { class: 'tela tela-' + tela });
   palco.replaceChildren(el);

@@ -4,7 +4,7 @@ import { medidasDe, novoId } from '../modelo.js';
 import { ordenar } from '../ordenar.js';
 import { planejar, oQueFalta, locaisDoPlano, mesmoLocal, descreverLocal } from '../arrumar.js';
 import { h, icone, aviso, abrirFolha, confirmar, campo } from '../ui.js';
-import { fraseDeOrdem, escolha, ORDEM_INICIAL, numero, quantos, nomeDoLivro } from './estante.js';
+import { campoDeOrdem, escolha, ORDEM_INICIAL, numero, quantos, nomeDoLivro } from './estante.js';
 import { abrirFicha } from './ficha.js';
 import { abrirCompletar } from './completar.js';
 
@@ -37,7 +37,7 @@ export function montar(el) {
     h('header', {}, h('h1', {}, 'Arrumar')),
     passo(1, 'Seus móveis', areaMoveis),
     passo(2, 'A ordem dos livros',
-      fraseDeOrdem(ordem, nova => { ordem = nova; salvarPreferencia('arrumar.ordem', ordem); desenharPlano(); }),
+      campoDeOrdem(ordem, nova => { ordem = nova; salvarPreferencia('arrumar.ordem', ordem); desenharPlano(); }, { dizer: true }),
       h('p', { class: 'es-frase es-filtro' }, 'Deixar ', escolha('Espaço livre para livros novos', FOLGAS, String(folga), v => {
         folga = Number(v); salvarPreferencia('arrumar.folga', folga); desenharPlano();
       }), ' de cada prateleira para livros novos')),

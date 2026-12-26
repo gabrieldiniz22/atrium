@@ -4,7 +4,9 @@ import * as D from './dados.js';
 import { limparBiblioteca, unirBibliotecas } from './copia.js';
 import './instalar.js';
 
-const PREF = 'sincronizacao';        // {url, chave, desde, completa, ultima}, só neste aparelho
+const PREF = 'sincronizacao';        // {url, chave, desde, completa, ultima, formato}, só neste aparelho
+const TIPOS = ['livro', 'trilha', 'questoes'];   // o que este app entende: o servidor não manda o resto a quem não disse que sabe ler
+const FORMATO = 2;                   // sobe com um tipo novo: a primeira conversa depois de atualizar o app compara tudo outra vez
 const LOTE_LIVROS = 200, LOTE_CARACTERES = 1000000;
 const LIMITE_LIVRO = 49000;          // o mesmo de MAX_CELULA em servidor/Codigo.gs
 const DEPOIS_DE_MUDAR = 2000, ESPERA_MINIMA = 5000, ESPERA_MAXIMA = 300000, TEMPO_LIMITE = 90000;
@@ -74,7 +76,7 @@ export async function conectar(dados, { fetch = globalThis.fetch, seguir = () =>
   await pedir(nova, { desde: Number.MAX_SAFE_INTEGER, livros: [], biblioteca: null }, fetch);
   if (!seguir()) return situacao();   // a pessoa cancelou enquanto o servidor respondia
   geracao++;
-  await D.salvarPreferencia(PREF, { ...nova, desde: 0, completa: false, ultima: 0 });
+  await D.salvarPreferencia(PREF, { ...nova, desde: 0, completa: false, ultima: 0, formato: FORMATO });
   await rodando;
   return sincronizar({ fetch });
 }
@@ -122,6 +124,8 @@ function avisar() { if (!ouvintes.size) return; const s = situacao(); for (const
 function textoDosRecusados() {
   const trilha = recusados.map(r => D.trilha(r.id)).find(Boolean);
   if (trilha) return `A trilha "${trilha.nome}" tem texto demais para a planilha e ficou só neste aparelho. Encurte as notas dela.`;
+  const tema = recusados.map(r => D.tema(r.id)).find(Boolean);
+  if (tema) return `O tema "${tema.nome}" tem texto demais para a planilha e ficou só neste aparelho. Encurte as explicações dele ou divida em dois.`;
   const nomes = recusados.map(r => D.livro(r.id)?.titulo || 'livro sem título');
   if (recusados.some(r => r.id === D.biblioteca().id)) return 'A lista de temas, móveis e autores ficou grande demais para a planilha. Apague o que não usa.';
   return nomes.length === 1
@@ -138,7 +142,7 @@ async function pedir({ url, chave }, corpo, fetch) {
   try {
     // text/plain evita a consulta prévia do navegador, que o Apps Script não sabe responder
     r = await fetch(url, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sincronizar', chave, ...corpo }),
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sincronizar', chave, tipos: TIPOS, ...corpo }),
       redirect: 'follow', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: controle.signal,
     });
     texto = await r.text();
@@ -182,6 +186,7 @@ async function volta(fetch, minha) {
   const falar = async corpo => { valer(); const r = await pedir(conexao(), corpo, fetch); valer(); return r; };
   const anotar = parcial => { valer(); return guardar(parcial); };
   recusados = [];
+  if (conexao().formato !== FORMATO) await anotar({ formato: FORMATO, desde: 0, completa: false });
   const respondidos = new Set(), voltaram = new Set();
   const marca = o => o.id + '@' + o.alteradoEm;
   let extras = conexao().completa ? { livros: [], biblioteca: null } : await compararTudo(falar, anotar);

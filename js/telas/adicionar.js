@@ -73,7 +73,7 @@ export async function completarPendentes({ todos = false, fetch, lerCor } = {}) 
   const alvos = livros().filter(l => l.buscar && l.isbn && !EM_CURSO.has(l.id) && (todos || !desconhecido(l.isbn)));
   let caiu = false;
   const rs = await Promise.all(alvos.map(l => buscarDados(l.id, { fetch, lerCor, desistir: () => caiu })
-    .then(r => { if (r.estado === 'semRede' && (!r.falhas || r.falhas.length > 2)) caiu = true; return r; })));
+    .then(r => { if (r.estado === 'semRede' && (!r.falhas || r.falhas.length > 1)) caiu = true; return r; })));
   const completos = rs.filter(r => r.estado === 'pronto' || r.estado === 'juntado').length;
   return { completos, faltam: rs.length - completos, semRede: caiu };
 }

@@ -52,7 +52,8 @@ test('busca: ninguém conhece é diferente de sem rede (regras 3 e 4)', async ()
   assert.deepEqual(await B.buscarPorISBN(I3, redeFalsa()), { livro: null, fontes: [], falhas: [] });
   assert.deepEqual(await B.buscarPorISBN(I3, { fetch: erroDeRede }), { livro: null, fontes: [], falhas: ['BrasilAPI', 'Google Books', 'Open Library'] });
   // limite de consultas do Google não é "não conhece"
-  assert.deepEqual((await B.buscarPorISBN(I3, redeFalsa({ google: 429 }))).falhas, ['Google Books']);
+  assert.deepEqual((await B.buscarPorISBN(I3, redeFalsa({ google: 503 }))).falhas, ['Google Books']);
+  assert.deepEqual((await B.buscarPorISBN(I3, redeFalsa({ google: 429 }))).falhas, [], 'cota do Google esgotada não é falta de internet');
   const parcial = await B.buscarPorISBN(I1, redeFalsa({ brasil: 500, open: open(I1, { title: 'Achei' }) }));
   assert.equal(parcial.livro.titulo, 'Achei'); assert.deepEqual(parcial.falhas, ['BrasilAPI']);
 });
@@ -101,8 +102,8 @@ test('busca por título: até 12, com título e sem ISBN repetido; reserva na Op
   const itens = [volume(I1), volume(I1), { volumeInfo: { authors: ['Sem título'] } }, ...Array.from({ length: 20 }, (_, i) => ({ volumeInfo: { title: 'T' + i } }))];
   const l = await B.buscarPorTitulo('algo', redeFalsa({ titulo: { items: itens } }));
   assert.equal(l.length, 12); assert.equal(l.filter(x => x.isbn === I1).length, 1); assert.ok(l.every(x => x.titulo));
-  const r = await B.buscarPorTitulo('algo', redeFalsa({ titulo: 503, acervo: { docs: [{ title: 'Da reserva', author_name: ['Platão'], isbn: [I2], cover_i: 5 }] } }));
-  assert.equal(r[0].titulo, 'Da reserva'); assert.equal(r[0].isbn, I2); assert.deepEqual(r.falhas, ['Google Books']);
+  const r = await B.buscarPorTitulo('algo', redeFalsa({ titulo: 503, acervo: { docs: [{ title: 'The reserve', author_name: ['Platão'], cover_i: 5, editions: { docs: [{ title: 'Da reserva', isbn: ['x', I2], publisher: ['Paulus'], language: ['por'] }] } }, { title: 'Só a obra', author_name: [] }] } }));
+  assert.deepEqual([r[0].titulo, r[0].isbn, r[0].editora, r[0].idioma, r[1].titulo, r[1].isbn], ['Da reserva', I2, 'Paulus', 'Português', 'Só a obra', '']); assert.deepEqual(r.falhas, ['Google Books']);
   const nada = await B.buscarPorTitulo('algo', { fetch: erroDeRede });
   assert.deepEqual([...nada], []); assert.equal(nada.falhas.length, 2);
 });

@@ -149,6 +149,18 @@ async function pedir(fetch, url) {
   try { return await Promise.race([resposta, tempo]); } finally { clearTimeout(relogio); }
 }
 
+// O Google divide uma cota diária entre todos os sites que consultam sem chave, e ela vive esgotada. Resposta 429 dele
+// não é falta de internet: o livro segue com as outras bases, e o Google descansa uma hora antes de ser tentado de novo.
+let googleDescansaAte = 0;
+async function pedirAoGoogle(fetch, url) {
+  if (Date.now() < googleDescansaAte) return NADA;
+  try { return await pedir(fetch, url); } catch (e) {
+    if (e.message !== 'resposta 429') throw e;
+    if (fetch === pedirPadrao) googleDescansaAte = Date.now() + 3600000;
+    return NADA;
+  }
+}
+
 async function naBrasilAPI(isbn, fetch) {
   const d = await pedir(fetch, 'https://brasilapi.com.br/api/isbn/v1/' + isbn);
   if (d === NADA || !d || !texto(d.title)) return null;
@@ -175,7 +187,7 @@ function doGoogle(v) {
 }
 
 async function noGoogle(isbn, fetch) {
-  const d = await pedir(fetch, 'https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn);
+  const d = await pedirAoGoogle(fetch, 'https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn);
   const itens = (d !== NADA && d?.items || []).filter(i => i?.volumeInfo?.title);
   // a busca por ISBN às vezes devolve outro livro: vale o que traz o mesmo número, ou o que não traz nenhum
   const item = itens.find(i => isbnsDoGoogle(i.volumeInfo).includes(isbn)) || itens.find(i => !isbnsDoGoogle(i.volumeInfo).length);
@@ -222,7 +234,7 @@ export async function buscarPorISBN(valor, { fetch = pedirPadrao } = {}) {
   // o Google só mostra as medidas no detalhe do volume; se esta segunda consulta falhar, o resto já serve
   if (google?.detalhe && (falta('altura') || falta('largura') || falta('espessura'))) {
     try {
-      const v = (await pedir(fetch, google.detalhe))?.volumeInfo;
+      const v = (await pedirAoGoogle(fetch, google.detalhe))?.volumeInfo;
       if (v) {
         const d = doGoogle(v);
         for (const m of ['altura', 'largura', 'espessura']) google.medidas[m] ??= d.medidas[m];
@@ -256,28 +268,33 @@ function subtituloDe(ordem, titulo) {
 export async function buscarPorTitulo(valor, { fetch = pedirPadrao } = {}) {
   const q = encodeURIComponent(texto(valor)), falhas = [];
   if (!q) return comFalhas([], falhas);
-  let lista = [];
-  try {
-    const d = await pedir(fetch, `https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=20&printType=books`);
-    lista = (d !== NADA && d?.items || []).map(i => {
-      const { medidas, ...l } = doGoogle(i?.volumeInfo || {});
-      return { ...l, ...juntarMedidas([medidas], l.titulo) };
-    });
-  } catch { falhas.push('Google Books'); }
-  if (!semRepetidos(lista).length) {
-    try {
-      const d = await pedir(fetch, `https://openlibrary.org/search.json?q=${q}&limit=20&fields=title,subtitle,author_name,first_publish_year,isbn,publisher,cover_i,language,number_of_pages_median`);
-      lista = (d !== NADA && d?.docs || []).map(o => ({
-        // a obra da Open Library junta edições: ano, editora e ISBN de uma edição só seriam chute
-        isbn: o.isbn?.length === 1 ? normalizarISBN(o.isbn[0]) || '' : '',
-        titulo: caixaDeTitulo(o.title), subtitulo: caixaDeTitulo(o.subtitle), autores: normalizarAutores(o.author_name || []),
-        editora: o.publisher?.length === 1 ? caixaDeTitulo(o.publisher[0]) : '', idioma: o.language?.length === 1 ? idioma(o.language[0]) : '',
-        ano: null, paginas: paginas(o.number_of_pages_median), assuntos: [],
-        capa: o.cover_i > 0 ? `https://covers.openlibrary.org/b/id/${o.cover_i}-M.jpg` : '',
-      }));
-    } catch { falhas.push('Open Library'); }
-  }
-  return comFalhas(semRepetidos(lista).slice(0, 12), falhas);
+  const doisLados = await Promise.allSettled([titulosNoGoogle(q, fetch), titulosNaOpenLibrary(q, fetch)]);
+  doisLados.forEach((r, i) => { if (r.status === 'rejected') falhas.push(['Google Books', 'Open Library'][i]); });
+  return comFalhas(semRepetidos(doisLados.flatMap(r => r.value || [])).slice(0, 12), falhas);
+}
+
+async function titulosNoGoogle(q, fetch) {
+  const d = await pedirAoGoogle(fetch, `https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=20&printType=books`);
+  return (d !== NADA && d?.items || []).map(i => {
+    const { medidas, ...l } = doGoogle(i?.volumeInfo || {});
+    return { ...l, ...juntarMedidas([medidas], l.titulo) };
+  });
+}
+
+// `editions` com `lang=pt` traz, para cada obra, a edição que mais combina com a busca, em português quando existe
+const CAMPOS_EDICAO = ['title', 'subtitle', 'isbn', 'publisher', 'language', 'publish_date', 'number_of_pages', 'cover_i'];
+async function titulosNaOpenLibrary(q, fetch) {
+  const campos = ['title', 'author_name', 'cover_i', 'editions', ...CAMPOS_EDICAO.map(c => 'editions.' + c)].join();
+  const d = await pedir(fetch, `https://openlibrary.org/search.json?q=${q}&lang=pt&limit=20&fields=${campos}`);
+  return (d !== NADA && d?.docs || []).map(o => {
+    const e = o.editions?.docs?.[0] || {}, capa = e.cover_i > 0 ? e.cover_i : o.cover_i, um = v => (Array.isArray(v) ? v[0] : v);
+    return {
+      isbn: (e.isbn || []).map(normalizarISBN).find(Boolean) || '',
+      titulo: caixaDeTitulo(e.title || o.title), subtitulo: caixaDeTitulo(e.subtitle), autores: normalizarAutores(o.author_name || []),
+      editora: caixaDeTitulo(um(e.publisher)), idioma: idioma(um(e.language)), ano: ano(um(e.publish_date)), paginas: paginas(e.number_of_pages), assuntos: [],
+      capa: capa > 0 ? `https://covers.openlibrary.org/b/id/${capa}-M.jpg` : '',
+    };
+  });
 }
 
 const comFalhas = (lista, falhas) => Object.defineProperty(lista, 'falhas', { value: falhas, enumerable: false });

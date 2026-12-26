@@ -1,0 +1,151 @@
+/* Adicionar (ad-) e ficha do livro (fi-). Cada livro da lista fica em pé na sua prateleira de madeira. */
+
+/* ---------- entradas ---------- */
+.ad-colunas { display: grid; gap: 8px; }
+.ad-entradas { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.ad-listas { min-width: 0; }
+
+.ad-abrir { width: 100%; justify-content: start; text-align: left; gap: 16px; padding: 14px 18px; min-height: 60px; }
+.ad-abrir > span { display: grid; }
+.ad-abrir strong { font-size: 18px; font-weight: 680; }
+.ad-abrir span span { font-weight: 400; font-size: 15px; text-wrap: balance; }
+.ad-abrir.principal { min-height: 132px; padding: 20px; }
+.ad-abrir.principal strong { font-size: 22px; font-stretch: 108%; }
+
+.ad-camera.aberta { position: relative; max-width: 520px; }
+.ad-fechar { position: absolute; top: 8px; right: 8px; font-size: 15px; }
+.ad-camera:has(.com-erro) .ad-fechar { position: static; margin-top: 10px; }
+.ad-entradas > .secao { margin-top: 0; }
+.ad-leitor { display: grid; gap: 10px; justify-items: start; }
+.ad-leitor > .ad-visor { width: 100%; }
+.ad-visor { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--raio); background: #0c1815; }
+.ad-visor-video { width: 100%; }
+.ad-visor.com-erro { display: none; }
+.ad-visor.com-erro + .ad-visor-dica { padding: 14px 0 0; min-height: 0; }
+.ad-visor-dica { min-height: 1.45em; }
+/* a confirmação precisa ser vista de canto de olho: o iPhone não vibra em página da web */
+.ad-visor::after { content: ''; position: absolute; inset: 0; border: 0 solid var(--fita); transition: border-width .12s; pointer-events: none; }
+.ad-visor.lido::after { border-width: 10px; }
+.ad-visor-certo {
+  position: absolute; inset: 0; margin: auto; width: 88px; height: 88px; display: grid; place-content: center;
+  background: var(--fita); color: var(--sobre-fita); border-radius: 50%; visibility: hidden;
+}
+.ad-visor.lido .ad-visor-certo { visibility: visible; }
+.ad-abrigo { position: fixed; left: 0; top: 0; width: 320px; opacity: 0; pointer-events: none; z-index: -1; }
+
+.ad-campo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; }
+.ad-campo .campo { display: contents; }
+.ad-campo .campo label { grid-column: 1 / -1; font-size: 14px; font-weight: 600; }
+.ad-campo .campo small { grid-column: 1 / -1; grid-row: 3; }
+.ad-campo > button { grid-column: 2; grid-row: 2; }
+.ad-recado, .ad-achados { grid-column: 1 / -1; }
+.ad-recado { margin-top: 4px; }
+.ad-recado.erro { color: var(--erro); font-weight: 560; }
+.ad-achados:empty { display: none; }
+.ad-achados ul { list-style: none; margin: 0; padding: 0; }
+.ad-achados li { border-bottom: 1px solid var(--linha); }
+.ad-achado { width: 100%; justify-content: start; align-items: start; text-align: left; gap: 14px; padding: 10px 6px; background: none; border: 0; border-radius: 0; font-weight: 400; }
+.ad-achado:hover { background: var(--parede-2); }
+.ad-achado > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ad-achado strong { font-weight: 640; }
+.ad-capa { width: 44px; height: 64px; object-fit: cover; background: var(--parede-2); flex: none; }
+.ad-manual { margin-top: 12px; max-width: 100%; text-align: left; font-weight: 400; }
+.ad-manual span { overflow-wrap: anywhere; min-width: 0; }
+.ad-colar { justify-self: start; }
+
+/* ---------- listas ---------- */
+.ad-cabeca { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ad-cabeca button { margin-left: auto; align-self: center; }
+.ad-vazio { color: var(--tinta-2); }
+.ad-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ad-livro { display: flex; align-items: center; gap: 4px; border-bottom: 5px solid var(--madeira); }
+.ad-abre-ficha {
+  flex: 1; min-width: 0; min-height: 64px; justify-content: start; align-items: stretch; text-align: left; gap: 12px;
+  background: none; border: 0; border-radius: 0; padding: 0; font-weight: 400;
+}
+.ad-abre-ficha:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.ad-abre-ficha:active { transform: none; }
+/* o livro encosta na madeira */
+.ad-vao { width: 34px; flex: none; display: flex; align-items: end; justify-content: center; overflow: hidden; }
+.ad-texto { display: grid; align-content: center; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.ad-texto strong { font-weight: 640; line-height: 1.25; }
+.ad-texto span { font-size: 15px; color: var(--tinta-2); line-height: 1.35; }
+.ad-livro > button.simples { flex: none; font-size: 15px; }
+.ad-livro.buscando .fi-lombada { animation: ad-espera 1.1s ease-in-out infinite alternate; }
+@keyframes ad-espera { from { opacity: .35; } }
+
+/* ---------- folha de lista ---------- */
+.ad-previa { display: grid; gap: 14px; }
+.ad-previa:empty { display: none; }
+.ad-previa .simples { justify-self: start; padding-inline: 0; }
+.ad-conta { font-weight: 640; }
+.ad-secao { display: grid; gap: 8px; border-top: 1px solid var(--linha); padding-top: 6px; }
+.ad-folha-lista summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ad-folha-lista summary::before { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg; margin: 0 5px 0 3px; flex: none; }
+.ad-folha-lista details[open] > summary::before { rotate: 45deg; }
+.ad-folha-lista summary::-webkit-details-marker { display: none; }
+.ad-folha-lista ul { margin: 0; padding: 0 0 6px 23px; list-style: none; display: grid; gap: 6px; }
+.ad-folha-lista li { overflow-wrap: anywhere; }
+.ad-folha-lista li small { display: block; }
+.ad-ignoradas { border-top: 1px solid var(--linha); padding-top: 6px; }
+.ad-gravar { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 0 calc(var(--margem) * -1) calc(-20px - env(safe-area-inset-bottom)); padding: 12px var(--margem) calc(12px + env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linha); }
+.ad-gravar button { flex: 1; }
+
+@media (min-width: 860px) {
+  .ad-colunas { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: start; max-width: 1180px; }
+  .ad-listas > .secao:first-child { margin-top: 0; }
+  .ad-gravar button { flex: none; }
+}
+
+/* ---------- ficha ---------- */
+.fi-lombada { display: grid; place-items: center; overflow: hidden; flex: none; background: var(--parede-2); border-radius: 1px; box-shadow: inset 0 0 0 1px rgb(128 140 136 / .45); }
+.fi-sem-cor { outline: 1px solid var(--tinta-2); outline-offset: -1px; }
+.fi-lombada span { writing-mode: vertical-rl; font-size: 11px; font-weight: 620; font-stretch: 66%; line-height: 1; max-height: 94%; overflow: hidden; white-space: nowrap; }
+
+.fi-ficha > header h2 { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fi-guardado { margin-left: auto; font-size: 14px; color: var(--tinta-2); white-space: nowrap; }
+
+.fi-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: end; }
+.fi-palco { position: relative; display: flex; align-items: end; gap: 10px; padding: 8px 12px 0 0; border-bottom: 8px solid var(--madeira); }
+.fi-capa { object-fit: cover; flex: none; background: var(--parede-2); }
+/* régua: um risco por centímetro, um maior a cada cinco */
+.fi-regua {
+  position: relative; width: 34px; flex: none; color: var(--tinta-2); font-size: 11px; font-variant-numeric: tabular-nums;
+  background:
+    repeating-linear-gradient(to top, transparent 0 calc(var(--cm) * 5 - 1px), currentColor calc(var(--cm) * 5 - 1px) calc(var(--cm) * 5)) right / 10px 100% no-repeat,
+    repeating-linear-gradient(to top, transparent 0 calc(var(--cm) - 1px), currentColor calc(var(--cm) - 1px) var(--cm)) right / 5px 100% no-repeat;
+}
+.fi-regua span { position: absolute; right: 14px; translate: 0 50%; line-height: 1; }
+.fi-sobre { display: grid; gap: 4px; padding-bottom: 8px; font-size: 15px; }
+.fi-onde { margin-top: 6px; }
+.fi-falta { display: grid; gap: 10px; justify-items: start; border-left: 3px solid var(--fita); padding: 2px 0 2px 14px; }
+
+.fi-erro { color: var(--erro); font-weight: 560; }
+.folha input[aria-invalid] { border-color: var(--erro); }
+.fi-novo-tema { display: flex; gap: 10px; align-items: end; }
+.fi-novo-tema .campo { flex: 1; }
+.fi-grupo { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.fi-grupo legend { padding: 0; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.fi-opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fi-opcao { position: relative; padding-inline: 8px; font-weight: 500; background: var(--parede-2); border-color: transparent; }
+/* a mesma fita da navegação marca a opção escolhida */
+.fi-opcao[aria-pressed=true] { font-weight: 680; background: var(--papel); border-color: var(--tinta); }
+.fi-opcao[aria-pressed=true]::before { content: ''; position: absolute; top: -1px; right: 8px; width: 9px; height: 17px; background: var(--fita); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+.fi-trilha { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 12px; }
+.fi-medidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+.fi-amostras { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.fi-amostra { padding: 0; height: 48px; border-radius: 2px; border: 1px solid rgb(var(--sombra) / .25); background: var(--amostra); }
+.fi-amostra[aria-pressed=true] { outline: 3px solid var(--tinta); outline-offset: 2px; }
+.fi-livre input { height: 48px; padding: 3px; cursor: pointer; }
+.fi-escondido { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+.fi-foto { position: relative; }
+.fi-foto:focus-within { outline: 3px solid var(--fita); outline-offset: 2px; }
+
+.fi-mais { border-top: 1px solid var(--linha); }
+.fi-mais > summary { min-height: 48px; display: flex; align-items: center; font-weight: 640; cursor: pointer; }
+.fi-mais > summary::before { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg; margin: 0 12px 0 3px; }
+.fi-mais[open] > summary::before { rotate: 45deg; }
+.fi-mais > summary::-webkit-details-marker { display: none; }
+.fi-mais-corpo { display: grid; gap: 16px; padding-top: 4px; }
+.fi-fim { border-top: 1px solid var(--linha); padding-top: 12px; }

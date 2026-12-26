@@ -1,0 +1,9 @@
+{
+  "name": "estante",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "teste": "node --test testes/*.test.js",
+    "servir": "python3 -m http.server 8080"
+  }
+}

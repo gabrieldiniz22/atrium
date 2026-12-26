@@ -1,0 +1,94 @@
+// Peças de tela usadas por todos. Nada aqui interpreta texto como HTML.
+
+/** h('button', {class:'x', onclick: fn, 'aria-label': 'y'}, 'texto', outroElemento) */
+export function h(tag, props = {}, ...filhos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') for (const [p, x] of Object.entries(v)) p.startsWith('--') ? el.style.setProperty(p, x) : (el.style[p] = x);
+    else if (['value', 'checked', 'selected', 'disabled', 'hidden', 'indeterminate'].includes(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...filhos.flat(Infinity).filter(f => f != null && f !== false));
+  // o valor de um select só pega depois que as opções existem
+  if (tag === 'select' && props?.value != null) el.value = props.value;
+  return el;
+}
+
+const TRACOS = {
+  estante: 'M3 20h18M5 20V5h3v15M10 20V8h3v12M15.2 20 13.6 7l2.9-.4L18.2 20',
+  adicionar: 'M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10.3 8v8M13.7 8v8M17 8v8',
+  arrumar: 'M4 3v18M20 3v18M4 9h16M4 16h16M7 9V5M10 9V4M7 16v-4M10 16v-5M13 16v-3',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4',
+  fechar: 'M6 6l12 12M18 6 6 18',
+  busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21',
+  mais: 'M12 5v14M5 12h14',
+  certo: 'M5 12.5l4.5 4.5L19 7.5',
+  camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  lista: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  sobe: 'M12 19V5M6 11l6-6 6 6',
+  desce: 'M12 5v14M6 13l6 6 6-6',
+  apagar: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+};
+export function icone(nome, tamanho = 24) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', tamanho); s.setAttribute('height', tamanho);
+  s.setAttribute('aria-hidden', 'true'); s.classList.add('icone');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', TRACOS[nome] || ''); s.append(p);
+  return s;
+}
+
+let contador = 0;
+/** Rótulo mais controle, ligados. `controle` é um input, select ou textarea. */
+export function campo(rotulo, controle, ajuda) {
+  const id = controle.id || (controle.id = 'c' + ++contador);
+  let nota = null;
+  if (ajuda) { nota = h('small', { id: id + '-ajuda' }, ajuda); controle.setAttribute('aria-describedby', nota.id); }
+  return h('div', { class: 'campo' }, h('label', { for: id }, rotulo), controle, nota);
+}
+
+let relogio = null;
+/** Mensagem curta no rodapé. `acao`: {texto, fn} mostra um botão, como Desfazer. */
+export function aviso(texto, { acao, tempo } = {}) {
+  let el = document.getElementById('aviso');
+  if (!el) { el = h('div', { id: 'aviso', role: 'status', 'aria-live': 'polite' }); document.body.append(el); }
+  // dentro de uma folha aberta, o aviso precisa morar nela para não ficar por baixo
+  const folha = [...document.querySelectorAll('dialog[open]')].pop();
+  (folha || document.body).append(el);
+  el.replaceChildren(h('span', {}, texto), acao ? h('button', { type: 'button', onclick: () => { el.classList.remove('visivel'); acao.fn(); } }, acao.texto) : '');
+  el.classList.add('visivel');
+  clearTimeout(relogio);
+  relogio = setTimeout(() => el.classList.remove('visivel'), tempo || (acao ? 7000 : 3500));
+}
+
+/** Abre uma folha (embaixo no celular, no centro no computador). Devolve {el, fechar}. */
+export function abrirFolha(titulo, conteudo, { aoFechar } = {}) {
+  const idT = 'f' + ++contador;
+  const d = h('dialog', { class: 'folha', 'aria-labelledby': idT },
+    h('header', {}, h('h2', { id: idT }, titulo),
+      h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Fechar', onclick: () => d.close() }, icone('fechar'))),
+    h('div', { class: 'folha-corpo' }, conteudo));
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => {
+    const av = d.querySelector('#aviso'); if (av) document.body.append(av);
+    d.remove(); aoFechar?.();
+  });
+  document.body.append(d);
+  d.showModal();
+  return { el: d, fechar: () => d.open && d.close() };
+}
+
+/** Pergunta de sim ou não. O botão diz o que vai acontecer. */
+export function confirmar(titulo, texto, botao) {
+  return new Promise(ok => {
+    let resposta = false;
+    const f = abrirFolha(titulo, [
+      h('p', {}, texto),
+      h('div', { class: 'acoes' },
+        h('button', { type: 'button', onclick: () => f.fechar() }, 'Cancelar'),
+        h('button', { type: 'button', class: 'principal', onclick: () => { resposta = true; f.fechar(); } }, botao)),
+    ], { aoFechar: () => ok(resposta) });
+  });
+}

@@ -137,7 +137,7 @@ function sincronizar_(planilha, bib, desde, vindos, bibVinda, juntar) {
   var moveis = moveisDe_(bib.dados), mudancas = [], jaTem = Object.create(null), perdeu = Object.create(null);
   ids.forEach(function (id) {
     var v = candidatos[id], t = linhaDe[id];
-    if (juntar && t && t.recebidoEm > desde && t.alteradoEm !== Number(v.alteradoEm)) { conflitos.push(id); return; }
+    if (juntar && t && t.recebidoEm > desde && (t.alteradoEm !== Number(v.alteradoEm) || !mesmoConteudo_(guardados[id], v))) { conflitos.push(id); return; }
     var fica = t ? escolher_(guardados[id], t.alteradoEm, v) : v;
     if (!fica) {
       if (t.alteradoEm > Number(v.alteradoEm)) perdeu[id] = true; else jaTem[id] = true;

@@ -6,6 +6,7 @@ import { planejar, oQueFalta, locaisDoPlano, mesmoLocal, descreverLocal } from '
 import { h, icone, aviso, abrirFolha, confirmar, campo } from '../ui.js';
 import { fraseDeOrdem, escolha, ORDEM_INICIAL, numero, quantos, nomeDoLivro } from './estante.js';
 import { abrirFicha } from './ficha.js';
+import { abrirCompletar } from './completar.js';
 
 const FOLGAS = [{ id: '0', nome: 'nada' }, { id: '0.1', nome: '10%' }, { id: '0.2', nome: '20%' }];
 const nLivros = n => quantos(n, 'livro', 'livros');
@@ -171,6 +172,7 @@ export function montar(el) {
       altos.length && avisoComLista('altura', `${nLivros(altos.length)} ${um(altos.length, 'é mais alto', 'são mais altos')} que todas as suas prateleiras: faltam ${comprimento(falta.altura)} de prateleira com ${cm(falta.alturaPedida)} de altura livre.`, altos, medida),
       deslocados.length && avisoComLista('deslocados', `${nLivros(deslocados.length)} ${um(deslocados.length, 'ficou', 'ficaram')} fora da ordem, onde a altura e o espaço permitiram.`, deslocados, l => descreverLocal(locais.get(l.id), bib.moveis)),
       incertos.length && avisoComLista('incertos', `${nLivros(incertos.length)} ${um(incertos.length, 'entrou', 'entraram')} com medida estimada. Meça ${um(incertos.length, 'esse livro', 'esses livros')} para o plano ficar certo.`, incertos, l => medida(l) + ' (estimada)'),
+      incertos.some(l => !(l.altura > 0)) && h('div', { class: 'acoes' }, h('button', { type: 'button', 'data-foco': 'completar', onclick: () => abrirCompletar(incertos.map(l => l.id)) }, 'Completar medidas')),
     ].filter(Boolean);
   }
 

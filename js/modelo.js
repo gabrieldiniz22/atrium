@@ -137,7 +137,7 @@ const FORA = new Set(['id', 'bibliotecaId', 'criadoEm', 'alteradoEm']);
 
 /** Junta duas edições do mesmo livro. `base` é a última versão que os dois lados tinham em comum. */
 export function juntarLivros(base, meu, dele) {
-  const [novo, velho] = meu.alteradoEm >= dele.alteradoEm ? [meu, dele] : [dele, meu], junto = { ...dele };
+  const [novo, velho] = meu.alteradoEm > dele.alteradoEm ? [meu, dele] : [dele, meu], junto = { ...dele };
   for (const c of Object.keys(meu)) if (!FORA.has(c)) junto[c] = escolher(base[c], novo[c], velho[c]);
   return junto;
 }
@@ -156,7 +156,7 @@ function juntarListas(base, novo, velho, id = x => x) {
 
 /** Junta duas edições da mesma biblioteca: temas, trilhas e móveis item a item. */
 export function juntarBibliotecas(base, minha, dela) {
-  const [n, v] = minha.alteradoEm >= dela.alteradoEm ? [minha, dela] : [dela, minha];
+  const [n, v] = minha.alteradoEm > dela.alteradoEm ? [minha, dela] : [dela, minha];
   const pares = o => Object.entries(o || {}).map(([autor, ano]) => ({ autor, ano }));
   return {
     ...dela,

@@ -498,6 +498,7 @@ test('regra 11: temas, trilhas e móveis mudados nos dois aparelhos se somam, e 
 test('regra 6: o que a pessoa escreveu sem rede vence a busca automática feita depois no outro aparelho', async () => {
   const { p, a, b, juntar } = await dois();
   const l = await a.D.salvarLivro({ isbn: '9788575228609', buscar: true }); await juntar();
+  await new Promise(r => setTimeout(r, 5));
   await a.D.salvarLivro({ id: l.id, titulo: 'Escrito por mim', notas: 'nota' });      // sem rede, não sobe
   await new Promise(r => setTimeout(r, 5));
   await b.D.salvarLivro({ id: l.id, titulo: 'DA BASE', editora: 'Da base', buscar: false }, { automatico: true }); await b.S.sincronizar(p);

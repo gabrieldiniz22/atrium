@@ -33,7 +33,7 @@ A câmera só funciona em https ou em localhost.
 | `js/modelo.js`, `js/dados.js` | O livro e o que fica guardado no aparelho |
 | `js/ui.js`, `js/app.js` | Peças de tela e navegação |
 | `js/telas/` | Uma tela por arquivo |
-| `js/busca.js`, `js/leitor.js`, `js/cor.js`, `js/importar.js` | Cadastro |
+| `js/busca.js`, `js/leitor.js`, `js/cor.js`, `js/importar.js`, `js/telas/completar.js` | Cadastro, medidas e cor |
 | `js/ordenar.js`, `js/epocas.js`, `js/arrumar.js` | Ordem e plano de arrumação |
 | `js/sincronizar.js`, `js/copia.js`, `js/qr.js` | Planilha, cópia de segurança e código para ligar outro aparelho |
 | `servidor/Codigo.gs` | O lado da planilha, em Google Apps Script |

@@ -284,7 +284,8 @@ async function titulosNoGoogle(q, fetch) {
 // `editions` com `lang=pt` traz, para cada obra, a edição que mais combina com a busca, em português quando existe
 const CAMPOS_EDICAO = ['title', 'subtitle', 'isbn', 'publisher', 'language', 'publish_date', 'number_of_pages', 'cover_i'];
 async function titulosNaOpenLibrary(q, fetch) {
-  const campos = ['title', 'author_name', 'cover_i', 'editions', ...CAMPOS_EDICAO.map(c => 'editions.' + c)].join();
+  const campos = ['key', 'title', 'author_name', 'cover_i', 'editions', // sem `key`, ela devolve as edições vazias
+    'editions.key', ...CAMPOS_EDICAO.map(c => 'editions.' + c)].join();
   const d = await pedir(fetch, `https://openlibrary.org/search.json?q=${q}&lang=pt&limit=20&fields=${campos}`);
   return (d !== NADA && d?.docs || []).map(o => {
     const e = o.editions?.docs?.[0] || {}, capa = e.cover_i > 0 ? e.cover_i : o.cover_i, um = v => (Array.isArray(v) ? v[0] : v);

@@ -5,7 +5,9 @@ import { livro as lerLivro, livros, livroPorISBN, salvarLivro, salvarVarios, apa
 import { buscarPorTitulo, completarLivro, colorir, comTema, desconhecido, emFila, mesmoLivro, sugerirTema } from '../busca.js';
 import { iniciarLeitor } from '../leitor.js';
 import { lerLista } from '../importar.js';
-import { abrirFicha, lombada, semTitulo } from './ficha.js';
+import { abrirFicha } from './ficha.js';
+import { lombada, semTitulo } from './pecas.js';
+import { abrirCompletar, incompleto } from './completar.js';
 
 /* ---------- cadastro, sem tela ---------- */
 
@@ -239,6 +241,11 @@ export function montar(el) {
   const secaoLidos = h('section', { class: 'secao', 'aria-label': 'Lidos agora' }, h('div', { class: 'ad-cabeca' }, h('h2', {}, 'Lidos agora'), nLidos), vazio, lidos, maisLidos);
   const secaoPendentes = h('section', { class: 'secao', 'aria-label': 'Para completar' }, h('div', { class: 'ad-cabeca' }, h('h2', {}, 'Para completar'), nPendentes, rebuscar), pendentes, maisPendentes);
 
+  // as bases brasileiras raramente trazem altura, e quase nunca uma capa de onde tirar a cor
+  const quantosFaltam = h('p', {});
+  const secaoMedidas = h('section', { class: 'secao', 'aria-label': 'Medidas e cor' }, h('h2', {}, 'Medidas e cor'), quantosFaltam,
+    h('div', { class: 'acoes' }, h('button', { type: 'button', onclick: () => abrirCompletar() }, 'Completar um por um')));
+
   function linha(l, estado, desfazer) {
     const sub = estado === 'pronto' ? l.autores.join(', ') || 'Sem autor' : ESTADOS[estado];
     return h('li', { class: 'ad-livro' + (estado === 'buscando' ? ' buscando' : '') },
@@ -280,6 +287,9 @@ export function montar(el) {
     const faltam = todos.filter(l => l.buscar && !EM_CURSO.has(l.id)).sort((a, b) => b.criadoEm - a.criadoEm);
     const buscando = todos.some(l => l.buscar && EM_CURSO.has(l.id));
     const faltamVer = todosPendentes ? faltam : faltam.slice(0, MOSTRAR);
+    const semMedida = todos.filter(l => incompleto(l) && !l.buscar).length;
+    secaoMedidas.hidden = !semMedida;
+    quantosFaltam.textContent = (semMedida === 1 ? '1 livro está' : semMedida + ' livros estão') + ' sem altura ou sem cor, e a estante usa uma estimativa. São dois toques por livro.';
     secaoPendentes.hidden = !faltam.length;
     nPendentes.textContent = faltam.length || '';
     rebuscar.disabled = buscando;
@@ -312,7 +322,7 @@ export function montar(el) {
 
   /* montagem */
   const entradas = h('div', { class: 'ad-entradas' }, noCelular ? [areaCamera, formulario, colar] : [formulario, areaCamera, colar]);
-  const listas = h('div', { class: 'ad-listas' }, secaoLidos, secaoPendentes);
+  const listas = h('div', { class: 'ad-listas' }, secaoLidos, secaoPendentes, secaoMedidas);
   el.append(h('header', {}, h('h1', {}, 'Adicionar'), contagem), h('div', { class: 'ad-colunas' }, entradas, listas));
   if (cameraAberta) { abrirCamera(); pintar(); } else fecharCamera();
   if (!noCelular) entrada.focus({ preventScroll: true });

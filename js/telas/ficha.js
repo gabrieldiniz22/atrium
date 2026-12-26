@@ -4,25 +4,8 @@ import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js
 import { livro as lerLivro, livros, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, aoMudar } from '../dados.js';
 import { completarLivro, desconhecido, emFila } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
-import { corDaImagem, CORES_COMUNS } from '../cor.js';
-
-const cm = n => (n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
-export const semTitulo = l => l.titulo || (l.isbn ? 'ISBN ' + l.isbn : 'Livro sem título');
-
-/** Preto ou branco, o que der mais contraste sobre a cor. */
-function letraSobre(cor) {
-  const [r, g, b] = [1, 3, 5].map(i => { const c = parseInt(cor.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
-  return .2126 * r + .7152 * g + .0722 * b > .179 ? '#111' : '#fff';
-}
-
-/** A lombada em proporção: `escala` é quantos px valem 1 cm. */
-export function lombada(livro, escala, { titulo = false } = {}) {
-  const m = medidasDe(livro), largura = Math.max(4, m.espessura * escala);
-  return h('span', {
-    class: 'fi-lombada' + (livro.cor ? '' : ' fi-sem-cor'), 'aria-hidden': 'true',
-    style: { width: largura + 'px', height: m.altura * escala + 'px', ...(livro.cor ? { backgroundColor: livro.cor, color: letraSobre(livro.cor) } : {}) },
-  }, titulo && largura >= 13 ? h('span', {}, livro.titulo) : null);
-}
+import { cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
+export { lombada, semTitulo };
 
 /** Acrescenta à biblioteca um tema ou uma trilha. Devolve o nome que já existia quando só mudam acento ou maiúsculas. */
 export function acrescentarNome(lista, nome) {
@@ -200,32 +183,10 @@ export function abrirFicha(id) {
 
   /* ---------- cor ---------- */
 
-  const amostras = CORES_COMUNS.map(c => h('button', {
-    type: 'button', class: 'fi-amostra', title: c.nome, 'aria-label': c.nome[0].toUpperCase() + c.nome.slice(1), style: { '--amostra': c.cor },
-    onclick: () => guardar({ cor: c.cor, corOrigem: 'manual' }),
-  }));
-  const livre = h('input', { type: 'color', 'aria-label': 'Escolher outra cor', onchange: () => guardar({ cor: livre.value, corOrigem: 'manual' }) });
-  const tirar = h('button', { type: 'button', class: 'simples', onclick: () => guardar({ cor: null, corOrigem: null }) }, 'Tirar a cor');
-  const foto = h('input', {
-    type: 'file', accept: 'image/*', capture: 'environment', class: 'fi-escondido',
-    onchange: async () => {
-      const [arquivo] = foto.files;
-      foto.value = '';
-      if (!arquivo) return;
-      const cor = await corDaImagem(arquivo);
-      if (!cor) { aviso('Não deu para ler a cor desta foto. Tire outra, com a lombada no meio e boa luz.'); return; }
-      if (await guardar({ cor, corOrigem: 'lombada' })) aviso('Cor tirada da foto. A foto não foi guardada.');
-    },
-  });
-  const origem = h('small', {});
-  function pintarCor() {
-    CORES_COMUNS.forEach((c, i) => amostras[i].setAttribute('aria-pressed', String(atual.cor === c.cor)));
-    livre.value = atual.cor || '#808080';
-    tirar.hidden = !atual.cor;
-    origem.textContent = !atual.cor ? 'Sem cor ainda. Toque na mais parecida ou fotografe a lombada, com ela no meio da foto.'
-      : { capa: 'Cor tirada da capa. A lombada pode ser diferente.', lombada: 'Cor tirada da foto da lombada.' }[atual.corOrigem] || 'Cor escolhida por você.';
-  }
-  pintarCor(); partes.push(pintarCor);
+  const cor = seletorDeCor({ livro: () => atual, guardar });
+  partes.push(cor.pintar);
+  const formato = seletorDeFormato({ livro: () => atual, guardar });
+  partes.push(formato.pintar);
 
   /* ---------- busca ---------- */
 
@@ -286,12 +247,9 @@ export function abrirFicha(id) {
         gravar: async v => guardar({ trilha: await acrescentarNome('trilhas', v) }),
       }),
       texto('Ordem na trilha', 'trilhaOrdem', { ...inteiro(1, 9999, 'Um número inteiro, a partir de 1.'), ajuda: proximaOrdem }), sugestoes),
-    h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Medidas em centímetros'),
+    h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Medidas em centímetros'), formato.el,
       h('div', { class: 'fi-medidas' }, medida('Altura', 'altura', 100), medida('Largura', 'largura', 100), medida('Espessura', 'espessura', 30))),
-    h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Cor da lombada'),
-      h('div', { class: 'fi-amostras' }, amostras, h('label', { class: 'fi-livre', title: 'Outra cor' }, livre)),
-      origem,
-      h('div', { class: 'acoes' }, h('label', { class: 'botao fi-foto' }, foto, icone('camera', 20), 'Fotografar a lombada'), tirar)),
+    cor.el,
     h('details', { class: 'fi-mais' }, h('summary', {}, 'Mais dados'),
       h('div', { class: 'fi-mais-corpo' },
         texto('Subtítulo', 'subtitulo'),

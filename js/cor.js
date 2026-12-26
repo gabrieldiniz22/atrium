@@ -92,3 +92,10 @@ export async function corDaImagem(origem) {
     return corDominante(c.getImageData(0, 0, tela.width, tela.height).data);
   } catch { return null; } finally { if (arquivo) URL.revokeObjectURL(endereco); }
 }
+
+/** O nome da cor comum mais parecida, como "azul escuro". */
+export function nomeDaCor(hex) {
+  const lab = c => paraLab(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))), a = lab(hex);
+  const longe = c => { const b = lab(c.cor); return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 * 3 + (a[2] - b[2]) ** 2 * 3; };
+  return CORES_COMUNS.reduce((m, c) => (longe(c) < longe(m) ? c : m)).nome;
+}

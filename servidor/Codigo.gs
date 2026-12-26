@@ -251,12 +251,22 @@ function lerDados_(aba, itens) {
 }
 
 function linhaDoLivro_(v, bibliotecaId, recebidoEm, moveis) {
+  if (v.tipo === 'trilha') v = comoLinha_(v);
   return [
     texto_(v.titulo), (Array.isArray(v.autores) ? v.autores : []).map(texto_).join(', '), texto_(v.tema),
-    STATUS[v.status] || '', texto_(v.trilha), texto_(v.isbn), numero_(v.altura), numero_(v.largura), numero_(v.espessura),
+    STATUS[v.status] || texto_(v.situacao), texto_(v.trilha), texto_(v.isbn), numero_(v.altura), numero_(v.largura), numero_(v.espessura),
     texto_(v.cor), texto_(v.editora), numero_(v.ano), numero_(v.paginas), localPorExtenso_(v.local, moveis),
-    texto_(v.id), bibliotecaId, Number(v.alteradoEm), recebidoEm, v.apagado ? 'sim' : '', JSON.stringify(v)
+    texto_(v.id), bibliotecaId, Number(v.alteradoEm), recebidoEm, v.apagado ? 'sim' : '', JSON.stringify(v.original || v)
   ];
+}
+
+/** A trilha de leitura ocupa uma linha entre os livros, com os passos por extenso. */
+function comoLinha_(t) {
+  var passos = (Array.isArray(t.passos) ? t.passos : []).map(function (p, i) { return (i + 1) + '. ' + texto_(p && (p.titulo || p.enunciado) || 'Passo em aberto'); });
+  return {
+    titulo: 'Trilha: ' + texto_(t.nome), situacao: t.encerradaEm ? 'Encerrada' : 'Aberta', trilha: passos.join(', ').slice(0, 1000),
+    id: t.id, alteradoEm: t.alteradoEm, apagado: t.apagado, original: t
+  };
 }
 
 /** Grava em bloco: as novas de uma vez no fim, as alteradas por trechos vizinhos. */

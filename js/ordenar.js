@@ -1,6 +1,7 @@
 // A ordem dos livros. Funções puras: recebem livros e biblioteca, devolvem listas novas.
 import { STATUS, USOS, semAcento, autorParaOrdenar } from './modelo.js';
 import { anoDoLivro } from './epocas.js';
+import { lugarNasTrilhas } from './trilhas.js';
 
 export const CRITERIOS = [
   { id: 'conteudo', nome: 'Conteúdo' },
@@ -144,10 +145,9 @@ const LEITORES = {
     const { f, fino } = lerCor(l.cor);
     return { id: semAcento(FAIXAS[f]), rotulo: FAIXAS[f], grupo: [f], fino };
   },
-  trilha(l) {
-    const chave = semAcento(l.trilha);
-    if (!chave) return sem('Sem trilha de leitura');
-    return { id: chave, rotulo: l.trilha.trim(), grupo: [chave], fino: [l.trilhaOrdem ?? Infinity] };
+  trilha(l, c) {
+    const t = c.trilhas.get(l.id);
+    return t ? { id: t.trilhaId, rotulo: t.nome, grupo: [t.ordem], fino: [t.numero] } : sem('Fora de trilha');
   },
   status(l) {
     const i = ORDEM_STATUS.indexOf(l.status);
@@ -188,7 +188,7 @@ function preparar(livros, [principal, segundo] = [], biblioteca = {}) {
   const p = LEITORES[principal] ? principal : 'conteudo';
   const s = LEITORES[segundo] && segundo !== p ? segundo : null;
   const nomes = biblioteca?.temas || [];
-  const contexto = { biblioteca, nomes, temas: new Map(nomes.map((t, i) => [semAcento(t), i]).reverse()) };
+  const contexto = { biblioteca, nomes, trilhas: lugarNasTrilhas(biblioteca?.trilhas), temas: new Map(nomes.map((t, i) => [semAcento(t), i]).reverse()) };
   const vazio = '\uffff';
   const itens = livros.map(livro => {
     const [sobrenome, resto] = autorEmPartes(livro.autores?.[0]);

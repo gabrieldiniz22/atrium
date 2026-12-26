@@ -1,8 +1,9 @@
 // A estante desenhada: lombadas em pé, na altura, espessura e cor dos livros, sobre prateleiras de madeira.
-import { livros, biblioteca, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
+import { livros, trilhas, biblioteca, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
 import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
 import { descreverLocal } from '../arrumar.js';
+import { dizerLugar } from '../trilhas.js';
 import { h, icone } from '../ui.js';
 import { abrirFicha } from './ficha.js';
 
@@ -93,7 +94,7 @@ function compor(titulo, autor, grossura, comprimento) {
   return melhor;
 }
 
-function preencherLombada(b, livro, l, a) {
+export function preencherLombada(b, livro, l, a) {
   const titulo = nomeDoLivro(livro), autor = livro.autores?.[0] || '', lendo = livro.status === 'lendo';
   b.dataset.id = livro.id;
   b.setAttribute('aria-label', [titulo, autoresDe(livro)].filter(Boolean).join(', '));
@@ -168,6 +169,7 @@ const filtros = { busca: '', status: '', tema: '' };
 export function montar(el) {
   let ordem = preferencia('estante.ordem', ORDEM_INICIAL);
   let modo = preferencia('estante.modo', 'lombadas');
+  const passosDe = new Map(); // id do livro para os passos dele nas trilhas abertas
   let bib = biblioteca(), todos = [], visiveis = [], fileiras = [], atual = null, larguraDesenhada = 0;
   const lombadas = new Map(); // id do livro para {b, marca}: a mesma lombada é reaproveitada a cada desenho
 
@@ -188,8 +190,9 @@ export function montar(el) {
     onclick: () => { if (modo === id) return; modo = id; salvarPreferencia('estante.modo', modo); desenhar(); },
   }, icone(ic));
   const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('lombadas', 'Ver as lombadas', 'estante'), botaoModo('lista', 'Ver em lista', 'lista'));
+  const emVarias = h('small', { class: 'es-nota', hidden: true }, 'Livro que está em duas trilhas aparece na mais antiga das abertas.');
   const controles = h('div', { class: 'es-controles' },
-    frase, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
+    frase, emVarias, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
     h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
   const palco = h('div', { class: 'es-palco' });
   const resumo = h('div', { class: 'es-resumo', 'aria-hidden': 'true', hidden: true });
@@ -198,7 +201,9 @@ export function montar(el) {
   /* ---------- desenho ---------- */
 
   function ler() {
-    todos = livros(); bib = biblioteca();
+    todos = livros(); bib = { ...biblioteca(), trilhas: trilhas() };
+    passosDe.clear();
+    for (const t of bib.trilhas) if (!t.encerradaEm) t.passos.forEach(p => { if (p.livroId) passosDe.set(p.livroId, [...(passosDe.get(p.livroId) || []), { trilha: t.id, texto: `${t.nome}, ${dizerLugar(t, p.id)}` }]); });
     const usados = new Map(todos.filter(l => l.tema).map(l => [semAcento(l.tema), l.tema]));
     const temas = [...bib.temas.map(t => [semAcento(t), t]).filter(([c]) => usados.delete(c)), ...usados].map(([id, nome]) => ({ id, nome }));
     if (todos.some(l => !l.tema)) temas.push({ id: '-', nome: 'tema não informado' });
@@ -218,6 +223,7 @@ export function montar(el) {
     if (vazia) desenharVazia();
     else if (!visiveis.length) desenharNada();
     else (modo === 'lista' ? desenharLista : desenharLombadas)(agrupar(visiveis, ordem, bib));
+    emVarias.hidden = vazia || ordem[0] !== 'trilha' || ![...passosDe.values()].some(ps => new Set(ps.map(p => p.trilha)).size > 1);
     larguraDesenhada = palco.clientWidth;
   }
 
@@ -348,7 +354,8 @@ export function montar(el) {
     const m = medida(l);
     resumo.replaceChildren(h('strong', {}, nomeDoLivro(l)), autoresDe(l) && h('span', {}, autoresDe(l)),
       h('small', {}, [l.tema, m.texto + (m.estimada ? ' (estimada)' : ''), l.status === 'lendo' && 'em leitura'].filter(Boolean).join(', ')),
-      descreverLocal(l.local, bib.moveis) && h('small', {}, descreverLocal(l.local, bib.moveis)));
+      descreverLocal(l.local, bib.moveis) && h('small', {}, descreverLocal(l.local, bib.moveis)),
+      (passosDe.get(l.id) || []).slice(0, 2).map(p => h('small', {}, p.texto)));
     resumo.hidden = false;
     const r = b.getBoundingClientRect(), t = resumo.getBoundingClientRect(), folga = 8;
     const acima = r.top - t.height - 20;

@@ -1,7 +1,8 @@
 // Adicionar livros: câmera em sequência, um campo único para ISBN ou título, e lista colada.
 import { h, icone, aviso, abrirFolha, confirmar, campo } from '../ui.js';
 import { normalizarISBN, semAcento } from '../modelo.js';
-import { livro as lerLivro, livros, livroPorISBN, salvarLivro, salvarVarios, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, aoMudar } from '../dados.js';
+import { livro as lerLivro, livros, livroPorISBN, salvarLivro, salvarVarios, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, aoMudar } from '../dados.js';
+import { trilhasDeLista, tirarPasso } from '../trilhas.js';
 import { buscarPorTitulo, completarLivro, colorir, comTema, desconhecido, emFila, mesmoLivro, sugerirTema } from '../busca.js';
 import { iniciarLeitor } from '../leitor.js';
 import { lerLista } from '../importar.js';
@@ -108,18 +109,38 @@ export function conferirLista(lidos, guardados) {
  */
 export async function cadastrarLista(novos, destino = {}) {
   return emFila(async () => {
-    const b = biblioteca(), temas = [...b.temas], trilhas = [...b.trilhas];
+    const b = biblioteca(), temas = [...b.temas];
     const nomeEm = (lista, nome) => { const ja = lista.find(x => semAcento(x) === semAcento(nome)); if (!ja) lista.push(nome); return ja || nome; };
     const prontos = novos.map(l => ({
       ...l,
       tema: l.tema ? nomeEm(temas, destino[l.tema] || l.tema) : '',
-      trilha: l.trilha ? nomeEm(trilhas, l.trilha) : '',
       buscar: !!l.isbn,
     }));
-    if (temas.length !== b.temas.length || trilhas.length !== b.trilhas.length) await salvarBiblioteca({ temas, trilhas });
+    if (temas.length !== b.temas.length) await salvarBiblioteca({ temas });
     return salvarVarios(prontos);
   });
 }
+
+/**
+ * Põe nas trilhas os livros de uma lista que diz em que trilha cada um está. `salvos` são os livros que `novos` virou, na mesma ordem.
+ * Livro que já estava na estante entra na trilha do mesmo jeito. Devolve `{passos, desfazer}`.
+ */
+export async function porNasTrilhas(novos, salvos, repetidos) {
+  const guardados = livros();
+  const itens = [...novos.map((l, i) => ({ ...l, livro: salvos[i] })),
+    ...repetidos.map(l => ({ ...l, livro: l.isbn ? livroPorISBN(l.isbn) : mesmoLivro({ autores: [], ...l }, guardados) }))]
+    .filter(i => i.trilha && i.livro).map(({ trilha, trilhaOrdem, livro }) => ({ trilha, trilhaOrdem, livro }));
+  const antes = new Map(trilhas().map(t => [t.id, new Set(t.passos.map(p => p.id))])), mudam = trilhasDeLista(itens, trilhas());
+  if (mudam.length) await salvarVarios(mudam);
+  const entraram = mudam.map(t => ({ id: t.id, nova: !antes.has(t.id), passos: t.passos.filter(p => !antes.get(t.id)?.has(p.id)).map(p => p.id) }));
+  return {
+    passos: entraram.reduce((n, t) => n + t.passos.length, 0), nomes: mudam.map(t => t.nome),
+    desfazer: async () => {
+      for (const t of entraram) t.nova ? await apagarLivro(t.id) : await mudarTrilha(t.id, x => t.passos.reduce(tirarPasso, x));
+    },
+  };
+}
+const temTrilha = ls => ls.some(l => l.trilha);
 
 /* ---------- a tela ---------- */
 
@@ -350,7 +371,7 @@ function abrirLista() {
   const previa = h('div', { class: 'ad-previa', 'aria-live': 'polite' });
   const cadastrar = h('button', { type: 'button', class: 'principal', disabled: true, onclick: gravar }, 'Cadastrar');
   const destino = {}; // nome da seção na lista -> tema escolhido na biblioteca
-  let trocado = false, novos = [], relogio = null;
+  let trocado = false, novos = [], repetidos = [], relogio = null, guardou = false;
 
   function ler() {
     clearTimeout(relogio);
@@ -358,9 +379,10 @@ function abrirLista() {
     // troca só onde há um autor para virar título
     const certos = trocado ? lidos.map(l => (l.autores?.length && l.titulo ? { ...l, titulo: l.autores.join(', '), autores: [l.titulo] } : l)) : lidos;
     const r = conferirLista(certos, livros());
-    novos = r.novos;
-    cadastrar.disabled = !novos.length;
-    cadastrar.textContent = novos.length ? 'Cadastrar ' + plural(novos.length, 'livro', 'livros') : 'Cadastrar';
+    novos = r.novos; repetidos = r.repetidos;
+    const soTrilha = !novos.length && temTrilha(repetidos);
+    cadastrar.disabled = !novos.length && !soTrilha;
+    cadastrar.textContent = novos.length ? 'Cadastrar ' + plural(novos.length, 'livro', 'livros') : soTrilha ? `Pôr ${plural(repetidos.filter(l => l.trilha).length, 'livro', 'livros')} na trilha` : 'Cadastrar';
     if (!texto.value.trim()) { previa.replaceChildren(); return; }
 
     const temas = biblioteca().temas, secoes = new Map();
@@ -395,14 +417,20 @@ function abrirLista() {
 
   async function gravar() {
     ler(); // o que está na tela agora, mesmo se a pessoa acabou de colar
-    if (!novos.length) return;
+    if (cadastrar.disabled) return;
     cadastrar.disabled = true;
     try {
-      const salvos = await cadastrarLista(novos, destino);
+      const salvos = novos.length ? await cadastrarLista(novos, destino) : [];
+      const nas = await porNasTrilhas(novos, salvos, repetidos);
       for (const l of [...salvos].reverse()) LIDOS.unshift({ id: l.id, estado: 'pronto' });
       mudou();
+      guardou = true;
       folha.fechar();
-      aviso(plural(salvos.length, 'livro cadastrado.', 'livros cadastrados.'), { tempo: 12000, acao: { texto: 'Desfazer', fn: () => emFila(() => salvarVarios(salvos.map(l => ({ id: l.id, apagado: true })))) } });
+      const disse = [salvos.length && plural(salvos.length, 'livro cadastrado.', 'livros cadastrados.'), nas.passos && `${nas.passos} ${nas.passos === 1 ? 'entrou' : 'entraram'} ${nas.nomes.length === 1 ? 'na trilha ' + nas.nomes[0] : 'em trilhas'}.`].filter(Boolean).join(' ');
+      aviso(disse ? disse : 'Estes livros já estavam na trilha.', { tempo: 12000, acao: disse ? { texto: 'Desfazer', fn: () => emFila(async () => {
+        await nas.desfazer();
+        if (salvos.length) await salvarVarios(salvos.map(l => ({ id: l.id, apagado: true })));
+      }) } : undefined });
       completarPendentes().catch(e => console.error(e));
     } catch (e) {
       console.error(e);
@@ -415,7 +443,7 @@ function abrirLista() {
     campo('Um livro por linha', texto, 'Aceita ISBN, "Título, Autor", notas do Obsidian com seções e planilha com cabeçalho. Cada seção vira um tema.'),
     previa,
     h('div', { class: 'acoes ad-gravar' }, cadastrar),
-  ]);
+  ], { mudou: () => !guardou && !!texto.value.trim() });
   folha.el.classList.add('ad-folha-lista');
   texto.focus();
 }

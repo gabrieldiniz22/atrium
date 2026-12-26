@@ -3,7 +3,7 @@ import { h, icone, campo, aviso, abrirFolha, confirmar } from '../ui.js';
 import * as D from '../dados.js';
 import { semAcento } from '../modelo.js';
 import * as S from '../sincronizar.js';
-import { exportarCSV, exportarJSON, importarJSON } from '../copia.js';
+import { exportarCSV, exportarTrilhasCSV, exportarJSON, importarJSON } from '../copia.js';
 import { matrizQR } from '../qr.js';
 import { podeInstalar, instalado, instalar, aoMudarOferta, ehIPhone } from '../instalar.js';
 
@@ -15,7 +15,7 @@ export function montar(el) {
   const codigo = /[?&]conectar=([^&]*)/.exec(location.hash)?.[1];
   if (codigo != null) history.replaceState(null, '', location.pathname + location.search + '#ajustes');
 
-  const partes = [parteSincronizacao(), parteNome(), parteLista(TEMAS), parteLista(TRILHAS), parteEpocas(), parteCopia(), parteInstalar(), parteSobre()];
+  const partes = [parteSincronizacao(), parteNome(), parteLista(TEMAS), parteEpocas(), parteCopia(), parteInstalar(), parteSobre()];
   el.append(h('header', {}, h('h1', {}, 'Ajustes')), h('div', { class: 'aj-secoes' }, partes.map(p => p.el)));
   const parar = [
     D.aoMudar(() => partes.forEach(p => p.aoMudar?.())),
@@ -211,17 +211,12 @@ function parteNome() {
   };
 }
 
-/* ---------- temas e trilhas ---------- */
+/* ---------- temas ---------- */
 
 const TEMAS = {
   lista: 'temas', campo: 'tema', titulo: 'Temas', um: 'tema', o: 'o', sem: 'sem tema', limpar: { tema: '' },
   explicacao: 'A ordem daqui é a ordem na estante. Toque em um tema para mudar o nome ou apagar.', vazio: 'Nenhum tema ainda.', novo: 'Novo tema',
 };
-const TRILHAS = {
-  lista: 'trilhas', campo: 'trilha', titulo: 'Trilhas de leitura', um: 'trilha', o: 'a', sem: 'fora de trilha', limpar: { trilha: '', trilhaOrdem: null },
-  explicacao: 'Uma sequência de livros para ler em ordem. O lugar de cada livro na trilha fica na ficha dele.', vazio: 'Nenhuma trilha ainda.', novo: 'Nova trilha',
-};
-
 const usam = (t, nome) => D.livros().filter(l => l[t.campo] === nome);
 
 function parteLista(t) {
@@ -279,7 +274,7 @@ function folhaItem(t, nome) {
     f.fechar();
     if (v === nome) return;
     const igual = D.biblioteca()[t.lista].find(x => x !== nome && semAcento(x) === semAcento(v));
-    if (igual && !await confirmar(`Juntar com ${igual}`, `Já existe ${t.um === 'tema' ? 'um tema' : 'uma trilha'} com esse nome. Os livros de ${nome} passam para ${igual}, e ${nome} sai da lista.`, 'Juntar')) return;
+    if (igual && !await confirmar(`Juntar com ${igual}`, `Já existe um tema com esse nome. Os livros de ${nome} passam para ${igual}, e ${nome} sai da lista.`, 'Juntar')) return;
     const fica = igual || v;
     await D.salvarBiblioteca({ [t.lista]: D.biblioteca()[t.lista].map(x => (x === nome ? (igual ? null : fica) : x)).filter(Boolean) });
     const mudam = usam(t, nome).map(l => ({ id: l.id, [t.campo]: fica }));
@@ -295,7 +290,7 @@ function folhaItem(t, nome) {
     aviso(`${nome} saiu da lista.`);
   };
   const f = abrirFolha(nome, formulario(trocar, { class: 'aj-forma' },
-    campo('Nome', novo, n ? `${livrosTxt(n)} ${n === 1 ? 'usa' : 'usam'} ${t.um === 'tema' ? 'este tema' : 'esta trilha'} e ${n === 1 ? 'acompanha' : 'acompanham'} o nome novo.` : `Nenhum livro usa ${t.um === 'tema' ? 'este tema' : 'esta trilha'}.`),
+    campo('Nome', novo, n ? `${livrosTxt(n)} ${n === 1 ? 'usa' : 'usam'} este tema e ${n === 1 ? 'acompanha' : 'acompanham'} o nome novo.` : `Nenhum livro usa este tema.`),
     h('div', { class: 'acoes' }, h('button', { type: 'submit', class: 'principal' }, 'Guardar nome'), botao(`Apagar ${t.um}`, apagar, { class: 'perigo' }))));
 }
 
@@ -358,19 +353,24 @@ function parteCopia() {
     if (!f) return;
     dizer('');
     const texto = await f.text();
-    if (!await confirmar('Trazer uma cópia', 'Entram os livros da cópia que faltam aqui, inclusive os que você apagou depois dela. Os que você mudou depois dela ficam como estão.', 'Trazer')) return;
+    if (!await confirmar('Trazer uma cópia', 'Entram os livros e as trilhas da cópia que faltam aqui, inclusive o que você apagou depois dela. O que você mudou depois dela fica como está.', 'Trazer')) return;
     try {
       const c = await importarJSON(texto);
       dizer([c.novos ? quantos(c.novos, 'livro entrou', 'livros entraram') : 'Nenhum livro novo',
         c.atualizados && quantos(c.atualizados, 'foi atualizado', 'foram atualizados'),
         c.iguais && quantos(c.iguais, 'já estava aqui', 'já estavam aqui'),
+        c.trilhas && quantos(c.trilhas, 'trilha entrou', 'trilhas entraram'),
         c.repetidos && `${c.repetidos} com ISBN ou título repetido ${c.repetidos === 1 ? 'ficou' : 'ficaram'} de fora`].filter(Boolean).join(', ') + '.');
     } catch (e) { dizer(e.message, true); }
   } });
-  return { el: secao('Cópia de segurança', 'A cópia completa traz tudo de volta em qualquer aparelho. A planilha é para ler no Excel.',
+  const comTrilhas = botao('Salvar trilhas (CSV)', () => baixar(`trilhas-${dia()}.csv`, exportarTrilhasCSV(D.trilhas(), D.livros()), 'text/csv'));
+  const mostrar = () => { comTrilhas.hidden = !D.trilhas().length; };
+  mostrar();
+  return { aoMudar: mostrar, el: secao('Cópia de segurança', 'A cópia completa traz tudo de volta em qualquer aparelho. A planilha é para ler no Excel.',
     h('div', { class: 'acoes' },
       botao('Salvar cópia completa', () => baixar(`estante-${dia()}.json`, exportarJSON(), 'application/json')),
       botao('Salvar planilha (CSV)', () => baixar(`estante-${dia()}.csv`, exportarCSV(D.livros()), 'text/csv')),
+      comTrilhas,
       botao('Trazer uma cópia', () => arquivo.click())),
     arquivo, resultado) };
 }

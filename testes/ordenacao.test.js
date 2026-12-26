@@ -5,7 +5,7 @@ import { CRITERIOS, ordenar, agrupar, faixaDaCor, tituloParaOrdenar } from '../j
 import { anoDoAutor, anoDoLivro, AUTORES_CONHECIDOS } from '../js/epocas.js';
 import { planejar, oQueFalta, locaisDoPlano, descreverLocal } from '../js/arrumar.js';
 
-const bib = { temas: ['Filosofia', 'Literatura', 'Artes'], trilhas: [], moveis: [], epocas: {} };
+const bib = { temas: ['Filosofia', 'Literatura', 'Artes'], moveis: [], epocas: {} };
 let n = 0;
 const L = d => novoLivro({ id: 'l' + ++n, titulo: 'Livro ' + n, criadoEm: 1e12 + n, ...d });
 const titulos = ls => ls.map(l => l.titulo);
@@ -27,7 +27,7 @@ function livrosAoAcaso(r, quantos) {
     paginas: r() < 0.5 ? null : Math.floor(40 + r() * 900),
     cor: r() < 0.2 ? null : '#' + Math.floor(r() * 0xffffff).toString(16).padStart(6, '0'),
     status: de('', 'quero', 'lendo', 'lido'), uso: de(0, 1, 2, 3),
-    trilha: de('', '', 'Tomismo', 'Estoicos'), trilhaOrdem: de(null, 1, 2, 3),
+    
   }));
 }
 
@@ -43,11 +43,11 @@ test('regra 5: arrumar usa a medida informada e só estima a que falta', () => {
 
 test('regra 7: sem o dado vai para um grupo final com nome claro, em todos os critérios', () => {
   const nomes = {
-    conteudo: 'Sem tema informado', tamanho: 'Sem medida informada', cor: 'Sem cor informada', trilha: 'Sem trilha de leitura',
+    conteudo: 'Sem tema informado', tamanho: 'Sem medida informada', cor: 'Sem cor informada',
     status: 'Sem status informado', uso: 'Sem uso informado', epoca: 'Sem época conhecida', autor: 'Sem autor informado', titulo: 'Sem título informado',
   };
   const vazio = L({ titulo: '' });
-  const cheio = L({ titulo: 'Zelo', tema: 'Artes', altura: 20, cor: '#ffffff', trilha: 'Z', status: 'lido', uso: 1, autores: ['Zygmunt Bauman'] });
+  const cheio = L({ titulo: 'Zelo', tema: 'Artes', altura: 20, cor: '#ffffff', status: 'lido', uso: 1, autores: ['Zygmunt Bauman'] });
   for (const [id, nome] of Object.entries(nomes)) {
     const g = agrupar([vazio, cheio], [id, 'titulo'], bib);
     assert.equal(g.length, 2, id);
@@ -116,12 +116,6 @@ test('regra 9: cada cor na faixa em que uma pessoa a procuraria', () => {
   for (const [nome, cores] of Object.entries(casos)) for (const c of cores) assert.equal(faixaDaCor(c), nome, c);
 });
 
-test('trilha: a ordem da trilha manda e o segundo critério só desempata', () => {
-  const ls = [L({ titulo: '3 alto', trilha: 'Tomismo', trilhaOrdem: 3, altura: 30 }), L({ titulo: 'sem ordem', trilha: 'Tomismo', altura: 40 }),
-    L({ titulo: '1', trilha: 'tomismo', trilhaOrdem: 1, altura: 15 }), L({ titulo: '2 baixo', trilha: 'Tomismo', trilhaOrdem: 2, altura: 15 }),
-    L({ titulo: '2 alto', trilha: 'Tomismo', trilhaOrdem: 2, altura: 25 }), L({ titulo: 'estoico', trilha: 'Estoicos', trilhaOrdem: 9 }), L({ titulo: 'fora' })];
-  assert.deepEqual(titulos(ordenar(ls, ['trilha', 'tamanho'], bib)), ['estoico', '1', '2 alto', '2 baixo', '3 alto', 'sem ordem', 'fora']);
-});
 
 test('status, uso e data de cadastro', () => {
   const ls = [L({ titulo: 'a', status: 'lido', uso: 1, criadoEm: +new Date(2026, 0, 5) }), L({ titulo: 'b', status: 'quero', uso: 3, criadoEm: +new Date(2026, 11, 2) }),

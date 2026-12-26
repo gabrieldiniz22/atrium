@@ -1,5 +1,11 @@
 // Tudo o que o app guarda no aparelho. A tela lê da memória; cada mudança vai para o IndexedDB.
 import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas } from './modelo.js';
+import { novaTrilha, novoPasso, passoDoLivro, juntarTrilhas } from './trilhas.js';
+
+// A trilha mora na mesma caixa dos livros, marcada com `tipo`: viaja, se junta e se confirma pelo mesmo caminho.
+const ehTrilha = r => r?.tipo === 'trilha';
+const novoRegistro = d => (ehTrilha(d) ? novaTrilha(d) : novoLivro(d));
+const juntarRegistros = (base, meu, dele) => (ehTrilha(dele) ? juntarTrilhas : juntarLivros)(base, meu, dele);
 
 // Cada pasta do site tem os seus dados: uma cópia de teste na mesma conta não mexe nos livros de verdade.
 const NOME = 'estante:' + new URL('..', import.meta.url).pathname;
@@ -75,7 +81,7 @@ export async function abrir(adaptador, { canal: nomeCanal = adaptador ? null : N
   BIBLIOTECA = kv.biblioteca || null;
   if (!BIBLIOTECA) {
     // alteradoEm 0: a biblioteca recém-criada nunca vence a que já existe no servidor
-    BIBLIOTECA = { id: novoId(), nome: 'Minha biblioteca', temas: [...TEMAS_INICIAIS], trilhas: [], moveis: [], epocas: {}, alteradoEm: 0 };
+    BIBLIOTECA = { id: novoId(), nome: 'Minha biblioteca', temas: [...TEMAS_INICIAIS], moveis: [], epocas: {}, alteradoEm: 0 };
     await banco.gravar('kv', [['biblioteca', BIBLIOTECA]]);
   }
   canal?.close();
@@ -116,8 +122,11 @@ function avisar(o) { for (const f of [...ouvintes]) { try { f(o); } catch (e) { 
 const limpo = l => { const { _pendente, _base, ...resto } = l; return structuredClone(resto); };
 const baseDe = antes => (!antes ? null : antes._pendente ? antes._base ?? null : limpo(antes));
 
-export const livros = () => [...LIVROS.values()].filter(l => !l.apagado).map(limpo);
-export const livro = id => { const l = LIVROS.get(id); return l && !l.apagado ? limpo(l) : null; };
+export const registros = () => [...LIVROS.values()].filter(l => !l.apagado).map(limpo);
+export const livros = () => registros().filter(l => !ehTrilha(l));
+export const trilhas = () => registros().filter(ehTrilha);
+export const livro = id => { const l = LIVROS.get(id); return l && !l.apagado && !ehTrilha(l) ? limpo(l) : null; };
+export const trilha = id => { const t = LIVROS.get(id); return ehTrilha(t) && !t.apagado ? limpo(t) : null; };
 export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].find(x => !x.apagado && x.isbn === isbn); return l ? limpo(l) : null; };
 
 /**
@@ -126,23 +135,41 @@ export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].fin
  */
 export async function salvarLivro(dados, opcoes) { return (await salvarVarios([dados], opcoes))[0]; }
 
-export const salvarVarios = emOrdem(async (varios, { automatico = false } = {}) => {
+async function gravarVarios(varios, { automatico = false } = {}) {
   const agora = Date.now(), novos = [];
-  for (const d of varios) {
+  const preparar = (d, automatico) => {
     const antes = d.id && LIVROS.get(d.id);
-    const l = novoLivro({ ...(antes || {}), ...d, bibliotecaId: BIBLIOTECA.id });
+    const l = novoRegistro({ ...(antes || {}), ...d, bibliotecaId: BIBLIOTECA.id });
     l.criadoEm = antes ? antes.criadoEm : (d.criadoEm || agora);
     // sempre maior que a versão anterior, mesmo com o relógio do aparelho atrasado
     l.alteradoEm = antes && automatico ? antes.alteradoEm + 1 : Math.max(agora, antes ? antes.alteradoEm + 1 : 0);
     l._pendente = true;
     l._base = baseDe(antes);
-    novos.push(l);
+    return l;
+  };
+  for (const d of varios) novos.push(preparar(d, automatico));
+
+  // o passo guarda uma cópia do nome do livro, para o dia em que ele sair da estante (regra 14)
+  const nomes = new Map(novos.filter(l => !ehTrilha(l) && l.titulo).map(l => [l.id, l]));
+  if (nomes.size) for (const t of [...LIVROS.values()].filter(r => ehTrilha(r) && !r.apagado && !novos.some(n => n.id === r.id)).concat(novos.filter(ehTrilha))) {
+    const passos = t.passos.map(p => { const l = nomes.get(p.livroId), c = l && novoPasso({ ...p, ...passoDoLivro(l) }); return c && (c.titulo !== p.titulo || c.autor !== p.autor) ? c : p; });
+    if (passos.every((p, i) => p === t.passos[i])) continue;
+    if (novos.includes(t)) t.passos = passos; else novos.push(preparar({ id: t.id, passos }, true));
   }
   await banco.gravar('livros', novos.map(l => [l.id, l]));
   for (const l of novos) LIVROS.set(l.id, l);
   contar({ livros: novos });
   avisar({ livros: true });
-  return novos.map(limpo);
+  return novos.slice(0, varios.length).map(limpo);
+}
+export const salvarVarios = emOrdem(gravarVarios);
+
+/** `fn` recebe a trilha como está agora e devolve {trilha, livro}, a trilha mudada ou null para não mexer. Tudo em uma gravação só. */
+export const mudarTrilha = emOrdem(async (id, fn) => {
+  const t = trilha(id), r = t && fn(t);
+  if (!r) return null;
+  const { trilha: nova, livro: l = null } = r.tipo ? { trilha: r } : r;
+  return (await gravarVarios([{ ...nova, id }, ...(l ? [l] : [])]))[0];
 });
 
 export async function apagarLivro(id) { if (LIVROS.has(id)) await salvarLivro({ id, apagado: true }); }
@@ -234,8 +261,8 @@ export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = nul
   const pares = [];
   for (const v of vindos) {
     if (!v || !v.id) continue;
-    const meu = LIVROS.get(v.id), veio = { ...novoLivro(v), bibliotecaId: BIBLIOTECA.id };
-    if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarLivros, meu, veio)]);
+    const meu = LIVROS.get(v.id), veio = { ...novoRegistro(v), bibliotecaId: BIBLIOTECA.id };
+    if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
     else if (!meu || meu.alteradoEm < v.alteradoEm) pares.push([v.id, { ...veio, _pendente: false, _base: null }]);
     // o daqui vale, mas agora se sabe o que o servidor tem: a próxima edição do outro lado se junta em cima disto
     else if (meu._pendente && !meu._base) pares.push([v.id, { ...meu, _base: veio }]);

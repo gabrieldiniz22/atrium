@@ -1,6 +1,6 @@
 // Procura os dados de um livro nas bases públicas e junta o que achou ao que já está guardado.
 import { normalizarISBN, semAcento, autorParaOrdenar } from './modelo.js';
-import { livro as livroGuardado, livros, salvarLivro, salvarVarios, preferencia, salvarPreferencia } from './dados.js';
+import { livro as livroGuardado, livros, trilhas, salvarLivro, salvarVarios, preferencia, salvarPreferencia } from './dados.js';
 import { corDaImagem } from './cor.js';
 
 const TEMPO = 8000;
@@ -368,6 +368,8 @@ export function sugerirTema(assuntos, temas) {
 let fila = Promise.resolve();
 export function emFila(fn) { const vez = fila.then(fn); fila = vez.catch(() => {}); return vez; }
 
+const emTrilha = id => trilhas().some(t => t.passos.some(p => p.livroId === id));
+
 const COMPLETAVEIS = ['isbn', 'titulo', 'subtitulo', 'autores', 'editora', 'idioma', 'ano', 'paginas', 'altura', 'largura', 'espessura', 'capa', 'assuntos', 'tema'];
 const vazio = v => v == null || v === '' || (Array.isArray(v) && !v.length);
 
@@ -428,7 +430,7 @@ export async function completarLivro(id, { fetch, temas = [], lerCor = corDaImag
   const resultado = await emFila(async () => {
     const l = livroGuardado(id);
     if (!l) return { estado: 'sumiu', livro: null };
-    const intocado = !(l.titulo || l.autores.length || l.tema || l.status || l.uso || l.trilha || l.notas || l.local || l.cor);
+    const intocado = !(l.titulo || l.autores.length || l.tema || l.status || l.uso || emTrilha(id) || l.notas || l.local || l.cor);
     const par = juntar && intocado && mesmoLivro(dados, livros().filter(x => x.id !== id && !x.isbn));
     if (par) {
       const [livro] = await salvarVarios([{ id: par.id, ...soVazios(par, dados), buscar: false }, { id, apagado: true }], { automatico: true });

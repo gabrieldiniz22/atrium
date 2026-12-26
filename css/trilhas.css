@@ -1,0 +1,128 @@
+/* Trilhas (tr-). De pé, o que espera; na pilha, o que passou; com a fita, o que está em leitura. */
+.tr-voltar { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 0; color: var(--tinta-2); text-underline-offset: 3px; }
+.tela-trilhas h1 { outline: 0; overflow-wrap: anywhere; }
+.tr-pergunta { overflow-wrap: anywhere; font-size: 19px; line-height: 1.35; font-weight: 480; margin-top: -8px; }
+
+/* ---------- a cena ---------- */
+.tr-quadro { position: relative; margin-inline: calc(var(--margem) * -1); padding-inline: var(--margem); overflow-x: clip; }
+.tr-tabua { --tabua: 32px; position: relative; height: calc(var(--alto) + 30px + var(--tabua) + 14px); }
+.tr-tabua::before {
+  content: ''; position: absolute; inset: calc(var(--alto) + 30px) -100vw auto; height: calc(var(--tabua) + 12px);
+  background: linear-gradient(var(--es-topo) 0 4px, var(--madeira) 4px calc(var(--tabua) - 3px), var(--madeira-2) calc(var(--tabua) - 3px) var(--tabua), rgb(var(--sombra) / .2) var(--tabua), rgb(var(--sombra) / 0));
+}
+.tr-chao { position: absolute; left: 0; top: calc(var(--alto) + 30px); }
+.tr-rotulos { position: absolute; inset: calc(var(--alto) + 30px + 5px) 0 auto; display: flex; font-size: 14px; line-height: 23px; }
+.tr-rotulos .es-placa { position: static; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-livro { position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; transition: transform .46s cubic-bezier(.3, .7, .2, 1); }
+.tela-trilhas .tr-quadro:not(.tr-so) .tr-livro { cursor: pointer; }
+.tr-parada .tr-livro { transition: none; }
+.tr-livro.tr-deitado { box-shadow: inset 0 1px 0 var(--es-fio-claro), 2px 0 3px rgb(var(--sombra) / .28); }
+.tr-livro.tr-deitado .es-texto { padding-bottom: 9px; }
+/* deitado, a fita sai pela cabeça do livro e cai: para a direita do dorso é para baixo na tela */
+.tr-livro.es-lendo { z-index: 2; }
+.tr-livro.es-lendo::after { top: -9px; left: 45%; width: 38px; height: 9px; clip-path: polygon(0 0, 100% 0, 84% 50%, 100% 100%, 0 100%); transform-origin: 0 50%; }
+.tr-solta::after { animation: tr-fita .2s .34s ease-in both; }
+@keyframes tr-fita { from { transform: scaleX(0); } }
+.tr-livro.tr-cartao { --letra: var(--tinta); background: var(--papel); box-shadow: inset 0 0 0 1.5px var(--linha); }
+.tr-livro.tr-aberto { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+
+/* ---------- o painel ---------- */
+.tr-agora { padding: 14px 0 4px; display: grid; gap: 18px; align-content: end; }
+.tr-painel { display: grid; gap: 24px; }
+.tr-bloco { display: grid; gap: 6px; }
+.tr-bloco h2 { font-size: 24px; overflow-wrap: anywhere; }
+.tr-bloco .acoes { margin-top: 8px; }
+.tr-recado { font-size: 19px; font-weight: 560; }
+.tr-frase:empty { display: none; }
+.tr-tambem { font-size: 15px; }
+.tr-tambem button { min-height: 44px; padding-inline: 2px; }
+.tr-curto { min-height: 0; }
+.tr-linhas { display: grid; border-top: 1px solid var(--linha); }
+.tr-linha { display: grid; gap: 2px; justify-content: stretch; justify-items: start; text-align: left; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: none; font-weight: 400; }
+.tr-linha strong { font-weight: 640; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 4px; }
+.tr-linha:hover strong { text-decoration-color: currentColor; }
+
+/* ---------- os passos em lista ---------- */
+.tr-passos { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--linha); max-width: 760px; }
+.tr-passos li { border-bottom: 1px solid var(--linha); }
+.tr-passo { width: 100%; min-height: 64px; padding: 9px 0; display: grid; align-items: center; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; justify-content: start; justify-items: start; text-align: left; background: none; border: 0; border-radius: 0; font-weight: 400; }
+.tr-passo strong { font-weight: 620; overflow-wrap: anywhere; }
+.tr-passo > span:last-child { display: grid; gap: 1px; }
+.tr-marca { --cor: var(--es-cru); position: relative; width: 28px; height: 30px; }
+.tr-marca::before { content: ''; position: absolute; bottom: 0; left: 10px; width: 8px; height: 28px; border-radius: 1px; background: var(--cor); box-shadow: inset 0 0 0 1px rgb(var(--sombra) / .22); }
+.tr-marca.tr-foi::before, .tr-marca.tr-le::before { left: 0; bottom: 8px; width: 28px; height: 8px; }
+.tr-marca.tr-le::after { content: ''; position: absolute; bottom: 0; right: 2px; width: 7px; height: 16px; background: var(--es-fita); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.tr-acoes { margin-top: 18px; }
+.tr-acoes + .tr-acoes { margin-top: 6px; }
+.tr-resto { margin-top: 40px; }
+.tr-resto > summary { list-style: none; cursor: pointer; display: block; }
+.tr-resto > summary::-webkit-details-marker { display: none; }
+
+/* ---------- mudar a ordem ---------- */
+[data-tr-ordem] { margin-top: 22px; }
+.tr-ordem { list-style: none; margin: 10px 0 22px; padding: 0; max-width: 760px; border-top: 1px solid var(--linha); }
+.tr-ordem li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; }
+.tr-corta { justify-content: start; text-align: left; background: none; border-color: transparent; padding-inline: 0; font-weight: 500; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 4px; }
+.tr-nome-trecho { display: flex; gap: 8px; max-width: 760px; margin-top: 14px; }
+.tr-nome-trecho button { white-space: nowrap; }
+
+/* ---------- olhar para trás ---------- */
+.tr-pilhao { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 22px; max-width: 760px; }
+.tr-pilhao li > div { padding: 8px 0 0 14px; display: grid; gap: 2px; }
+.tr-dorso { position: relative; display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; max-width: 100%; }
+/* o livro é fino, o alvo não */
+.tr-dorso::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
+.tr-pilhao p { white-space: pre-line; }
+.tr-resposta { margin: 34px 0 16px; max-width: 760px; }
+.tr-resposta > label { font-size: 19px; font-weight: 560; }
+
+/* ---------- todas as trilhas ---------- */
+.tr-todas { display: grid; gap: 30px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.tr-todas > a { display: block; text-decoration: none; min-width: 0; overflow-x: clip; }
+.tr-todas .tr-tabua::before { inset-inline: 0; }
+.tr-todas .tr-chao { left: 10px; }
+.tr-todas .tr-rotulos { inset-inline: 10px; }
+.tr-todas { align-items: end; }
+.tr-todas > a > * { overflow-wrap: anywhere; }
+.tr-todas h3 { font-size: 20px; font-stretch: 108%; margin-top: 2px; }
+.tr-todas p { padding-top: 2px; }
+.tr-todas > a { display: grid; grid-template-rows: auto auto 1fr; }
+.tr-convite { display: grid; gap: 14px; }
+
+/* ---------- folhas ---------- */
+.tr-form { display: grid; gap: 16px; }
+.tr-form .fi-erro:empty { display: none; }
+.tr-para { font-weight: 560; }
+.tr-quatro > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; color: var(--tinta-2); }
+.tr-quatro > summary::-webkit-details-marker { display: none; }
+.tr-quatro dl { margin: 4px 0 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.tr-quatro dt { font-weight: 620; }
+.tr-quatro dd { margin: 0; }
+.tr-pista { font-size: 24px; line-height: 1.25; font-weight: 640; font-stretch: 108%; }
+.tr-achado { display: flex; align-items: end; gap: 16px; }
+.tr-opcoes { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.tr-datas { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.tr-folha .folha-corpo { padding-bottom: 0; }
+.tr-escolha { display: grid; gap: 10px; padding-bottom: 16px; }
+.tr-escolha .es-frase { font-size: 19px; }
+.tr-busca { position: relative; display: block; }
+.tr-busca .icone { position: absolute; left: 12px; top: 12px; color: var(--tinta-2); }
+.tr-busca input { padding-left: 42px; }
+.tr-lista section + section, .tr-juntar + .tr-juntar { margin-top: 20px; }
+.tr-escolher { list-style: none; margin: 6px 0 0; padding: 0; }
+.tr-escolher li { content-visibility: auto; contain-intrinsic-size: auto 73px; border-top: 1px solid var(--linha); }
+.tr-escolher label, .tr-um { display: grid; grid-template-columns: 28px 30px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 72px; padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }
+.tr-um { grid-template-columns: 30px minmax(0, 1fr); width: 100%; justify-items: start; text-align: left; background: none; border: 0; border-radius: 0; font-weight: 400; }
+.tr-escolher input { width: 26px; height: 26px; }
+.tr-escolher small { display: block; }
+.tr-bandeja { position: sticky; bottom: 0; z-index: 3; margin-inline: calc(var(--margem) * -1); padding: 8px var(--margem) calc(14px + env(safe-area-inset-bottom)); background: var(--parede); overflow-x: clip; }
+.tr-bandeja .tr-tabua { height: calc(var(--alto) + 12px + 12px); margin-bottom: 14px; }
+.tr-bandeja .tr-tabua::before { inset-block-start: calc(var(--alto) + 12px); height: 20px; background: linear-gradient(var(--es-topo) 0 3px, var(--madeira) 3px 10px, var(--madeira-2) 10px 12px, transparent 12px); }
+.tr-bandeja .tr-chao { top: calc(var(--alto) + 12px); }
+.tr-bandeja button { width: 100%; min-height: 48px; }
+
+@media (min-width: 860px) {
+  .tr-quadro:not(.tr-so) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 40px; align-items: end; }
+  .tr-quadro:not(.tr-so) .tr-agora { padding: 24px 0 78px; position: relative; }
+  .tr-pergunta { font-size: 22px; }
+}

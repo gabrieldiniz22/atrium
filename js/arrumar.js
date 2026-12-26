@@ -94,3 +94,16 @@ export function descreverLocal(local, moveis) {
   const m = local && (moveis || []).find(x => x.id === local.movelId);
   return m && m.prateleiras?.[local.prateleira] ? `${m.nome}, prateleira ${local.prateleira + 1}` : '';
 }
+
+/**
+ * "Sala, prateleira 2, entre Caminho e Metanoia", para achar o livro com os olhos. '' sem lugar guardado.
+ * Livro em leitura não serve de vizinho: ele está fora da prateleira.
+ */
+export function ondeEncontrar(livro, livros, moveis) {
+  const lugar = descreverLocal(livro?.local, moveis);
+  if (!lugar) return '';
+  const { movelId, prateleira, posicao } = livro.local;
+  const fila = livros.filter(l => l.id !== livro.id && l.titulo && l.status !== 'lendo' && l.local?.movelId === movelId && l.local.prateleira === prateleira).sort((a, b) => a.local.posicao - b.local.posicao);
+  const antes = fila.filter(l => l.local.posicao < posicao).at(-1)?.titulo, depois = fila.find(l => l.local.posicao > posicao)?.titulo;
+  return lugar + (antes && depois ? `, entre ${antes} e ${depois}` : antes ? `, depois de ${antes}` : depois ? `, antes de ${depois}` : '');
+}

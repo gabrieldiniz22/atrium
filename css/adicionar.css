@@ -131,7 +131,9 @@
 /* a mesma fita da navegação marca a opção escolhida */
 .fi-opcao[aria-pressed=true] { font-weight: 680; background: var(--papel); border-color: var(--tinta); }
 .fi-opcao[aria-pressed=true]::before { content: ''; position: absolute; top: -1px; right: 8px; width: 9px; height: 17px; background: var(--fita); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
-.fi-trilha { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 12px; }
+.fi-trilhas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.fi-ficha .acoes button { max-width: 100%; overflow-wrap: anywhere; }
+.fi-trilhas a { overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; }
 .fi-medidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 
 .fi-amostras { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }

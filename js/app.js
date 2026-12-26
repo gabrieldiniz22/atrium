@@ -19,8 +19,9 @@ const nav = document.getElementById('navegacao');
 const ligacao = (id, classe) => h('a', { href: '#' + id, 'data-tela': id, class: classe }, icone(id === 'adicionar' ? 'mais' : id), h('span', {}, TELAS[id].nome));
 const realce = h('span', { class: 'nav-realce', 'aria-hidden': 'true' }), mais = h('button', { type: 'button', class: 'nav-abre' }, icone('pontos'), h('span', {}, 'Mais'));
 const outras = h('div', { class: 'nav-outras' }, ligacao('arrumar'), ligacao('ajustes')), menu = suspenso(mais, outras);
-nav.append(h('span', { class: 'marca', 'aria-hidden': 'true' }, 'Atrium'),
-  h('div', { class: 'nav-capsula' }, realce, ligacao('estante'), ligacao('trilhas'), ligacao('aprendizados'), mais, outras), ligacao('adicionar', 'nav-adicionar'));
+// a marca fica na página, e não no menu: rola com ela e não cobre o texto
+nav.before(h('span', { class: 'marca', 'aria-hidden': 'true' }, 'Atrium'));
+nav.append(h('div', { class: 'nav-capsula' }, realce, ligacao('estante'), ligacao('trilhas'), ligacao('aprendizados'), mais, outras), ligacao('adicionar', 'nav-adicionar'));
 /** Leva o realce até a tela de agora. Em "Mais" quando ela está lá dentro. */
 function realcar() {
   const a = nav.querySelector('.nav-capsula [aria-current]'), alvo = a && (outras.contains(a) && mais.offsetWidth ? mais : a);

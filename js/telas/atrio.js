@@ -7,6 +7,7 @@ import { descreverLocal } from '../arrumar.js';
 import { corDoLivro } from '../atrio/encadernar.js';
 import { horaAgora, luzDaHora } from '../atrio/tempo.js';
 import { dizerLugar } from '../trilhas.js';
+import { estrelas } from './pecas.js';
 import { mosaicoDaVez } from '../atrio/mosaico.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -121,8 +122,8 @@ export function criarSala({ aoFicha, aoTrocarJeito, aoPerder, aoLimpar, aoExempl
   const extraDe = l => { const bib = biblioteca(); return { biblioteca: bib.nome, lugar: descreverLocal(l.local, bib.moveis) || '', leitura: STATUS[l.status] || '', trilhas: trilhas().flatMap(t => t.passos.filter(p => p.livroId === l.id).map(p => `${t.nome}, ${dizerLugar(t, p.id)}`)) }; };
   /** A parte da tela que o painel deixa livre para o livro. */
   function arrumarArea() {
-    const L = tela.clientWidth, A = tela.clientHeight, r = mao.getBoundingClientRect(), t = tela.getBoundingClientRect(), topo = document.querySelector('.tela-estante .at-topo')?.getBoundingClientRect().bottom - t.top || 0;
-    volume.area = L / A < .8 || L < 860 ? { x: 0, y: 14, l: L, a: Math.max(180, r.top - t.top - 14) } : { x: 0, y: Math.min(topo, 90), l: r.left - t.left, a: A - Math.min(topo, 90) - 20 };
+    const L = tela.clientWidth, A = tela.clientHeight, r = mao.getBoundingClientRect(), t = tela.getBoundingClientRect(), topo = (document.getElementById('navegacao')?.getBoundingClientRect().bottom || 0) - t.top + 14;
+    volume.area = L / A < .8 || L < 860 ? { x: 0, y: 14, l: L, a: Math.max(180, r.top - t.top - 14) } : { x: 0, y: topo, l: r.left - t.left, a: A - topo - 20 };
   }
   function tirar(id, { vira = 0 } = {}) {
     const l = lerLivro(id); if (!l) return;
@@ -144,7 +145,7 @@ export function criarSala({ aoFicha, aoTrocarJeito, aoPerder, aoLimpar, aoExempl
   function pintarMao(l) {
     const m = medidasDe(l), aberto = volume.abrir > 0 && volume.livro?.id === l.id, foco = mao.contains(document.activeElement) && document.activeElement.dataset.foco;
     const abre = h('button', { type: 'button', class: 'principal', 'data-foco': 'abre', onclick: () => abrirOuFechar() }, aberto ? 'Fechar o livro' : 'Abrir o livro');
-    mao.replaceChildren(h('header', {}, h('div', {}, h('h2', {}, nome(l)), l.autores.length > 0 && h('p', { class: 'at-autor' }, l.autores.join(', '))),
+    mao.replaceChildren(h('header', {}, h('div', {}, h('h2', {}, nome(l)), l.autores.length > 0 && h('p', { class: 'at-autor' }, l.autores.join(', ')), estrelas(l.avaliacao)),
       h('span', { class: 'at-vizinhos' }, h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Livro anterior', 'data-foco': 'antes', onclick: () => vizinho(-1) }, icone('antes')), h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Próximo livro', 'data-foco': 'depois', onclick: () => vizinho(1) }, icone('depois')),
         h('button', { type: 'button', class: 'so-icone', 'aria-label': 'Devolver à estante', 'data-foco': 'fecha', onclick: guardar }, icone('fechar')))),
     h('p', { class: 'at-dados numero' }, [l.tema, `${cm(m.altura)} × ${cm(m.espessura)} cm` + (m.estimadas.includes('altura') ? ', estimado' : ''), descreverLocal(l.local, biblioteca().moveis)].filter(Boolean).join(', ')),
@@ -201,11 +202,11 @@ export function criarSala({ aoFicha, aoTrocarJeito, aoPerder, aoLimpar, aoExempl
   document.addEventListener('visibilitychange', aoVoltar); relogio = setInterval(() => ajustarHora(), 60000);
 
   return { el, get naMao() { return naMao; }, semResultado(sim) { nada.hidden = !sim; },
-    /** Mostra estes grupos. Só anima quando a ordem ou os livros mudaram. */
-    mostrar(novos, todos) {
+    /** Mostra estes grupos. `lidos` são as estrelas acesas na cúpula, uma por livro lido, esteja ou não na estante. Só anima quando a ordem ou os livros mudaram. */
+    mostrar(novos, todos, lidos) {
       const assina = gs => gs.map(g => g.rotulo + ':' + g.livros.map(l => l.id).join()).join('|') + jeito, igual = !primeira && assina(novos) === assina(grupos);
       const desenho = l => [l.titulo, l.autores, l.cor, l.capa, l.altura, l.largura, l.espessura, l.tema, l.id].join(), mesmos = igual && novos.flatMap(g => g.livros).map(desenho).join() === livros.map(desenho).join();
-      grupos = novos; livros = novos.flatMap(g => g.livros); const lidos = todos.filter(l => l.status === 'lido').length;
+      grupos = novos; livros = novos.flatMap(g => g.livros);
       if (mesmos) { atrio.u.uLidos.value = lidos; atrio.acordar(); }
       else atrio.definir(novos, { jeito, lidos, animar: !igual && !(primeira && atrio.p && assina(novos) === atrio.assinatura) });
       atrio.assinatura = assina(novos); convite.hidden = todos.length > 0; ensina.hidden = !todos.length; faixaExemplo.hidden = !doExemplo();

@@ -41,6 +41,10 @@ a.ap-caderno:hover, a.ap-caderno:focus-visible { transform: perspective(900px) r
 .ap-lista a:hover .ap-texto { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .ap-texto { font: 400 23px/1.16 var(--fonte); overflow-wrap: anywhere; }
 
+.ap-lidos button { display: grid; gap: 2px; justify-items: start; justify-content: stretch; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-radius: 0; background: none; font-weight: 450; text-align: left; }
+.ap-lidos button:hover .ap-texto { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ap-dados { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+
 /* ---------- um tema ---------- */
 .tela > header.ap-alto { background: var(--ceu); isolation: isolate; }
 .ap-alto > canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
@@ -95,7 +99,7 @@ button.ap-livro:hover .ap-obra { text-decoration-color: currentColor; }
 
 /* ---------- folhas ---------- */
 .ap-marca { display: flex; gap: 12px; align-items: start; min-height: 44px; padding: 8px 0; cursor: pointer; }
-.ap-marca small { display: block; }
+.ap-marca small:not(.ap-dados) { display: block; }
 .ap-bases li { display: grid; grid-template-columns: 14px minmax(0, 1fr) 46px; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linha); }
 .ap-bases li > div { display: grid; gap: 4px; justify-items: start; }
 .ap-bases li strong { font: 400 20px/1.2 var(--fonte); overflow-wrap: anywhere; }

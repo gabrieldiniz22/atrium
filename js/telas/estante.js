@@ -1,5 +1,5 @@
 // A estante desenhada: lombadas em pé, na altura, espessura e cor dos livros, sobre prateleiras de madeira.
-import { livros, trilhas, biblioteca, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
+import { livros, leituras, trilhas, biblioteca, preferencia, salvarPreferencia, aoMudar } from '../dados.js';
 import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
 import { descreverLocal } from '../arrumar.js';
@@ -35,7 +35,7 @@ export function escolha(rotulo, opcoes, valor, aoTrocar) {
 }
 
 export const ORDEM_INICIAL = ['conteudo', 'tamanho'];
-const LIGACAO = { cor: 'dentro dela', uso: 'dentro dela', autor: 'no mesmo autor', epoca: 'no mesmo autor' };
+const LIGACAO = { cor: 'dentro dela', uso: 'dentro dela', avaliacao: 'dentro dela', autor: 'no mesmo autor', epoca: 'no mesmo autor' };
 
 /**
  * O campo de ordenar: um botão que, tocado, abre o painel com os critérios. Fechado, não ocupa a tela.
@@ -255,7 +255,7 @@ export function montar(el) {
   function desenharSala() {
     if (sala) {
       sala.semResultado(!visiveis.length && todos.length > 0);
-      if (visiveis.length || !todos.length) sala.mostrar(agrupar(visiveis, ordem, bib), todos);
+      if (visiveis.length || !todos.length) sala.mostrar(agrupar(visiveis, ordem, bib), todos, (exemplo ? todos : leituras()).filter(l => l.status === 'lido').length);
       return;
     }
     if (abrindo) return;

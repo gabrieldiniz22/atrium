@@ -1,5 +1,5 @@
 // Tudo o que o app guarda no aparelho. A tela lê da memória; cada mudança vai para o IndexedDB.
-import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas } from './modelo.js';
+import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas, mesmoLivro } from './modelo.js';
 import { novaTrilha, novoPasso, passoDoLivro, juntarTrilhas } from './trilhas.js';
 import { ehQuestoes, estragada, novaNota, juntarQuestoes } from './questoes.js';
 
@@ -7,6 +7,8 @@ import { ehQuestoes, estragada, novaNota, juntarQuestoes } from './questoes.js';
 const ehTrilha = r => r?.tipo === 'trilha', ehLivro = r => !!r && !ehTrilha(r) && !ehQuestoes(r);
 const novoRegistro = d => (ehTrilha(d) ? novaTrilha(d) : ehQuestoes(d) ? novaNota(d) : novoLivro(d));
 const juntarRegistros = (base, meu, dele) => (ehTrilha(dele) ? juntarTrilhas : ehQuestoes(dele) ? juntarQuestoes : juntarLivros)(base, meu, dele);
+
+const CAMPOS_NOVOS = ['avaliacao', 'lidoEm', 'fora'];
 
 // Cada pasta do site tem os seus dados: uma cópia de teste na mesma conta não mexe nos livros de verdade.
 const NOME = 'estante:' + new URL('..', import.meta.url).pathname;
@@ -128,7 +130,10 @@ const baseDe = antes => (!antes ? null : antes._pendente ? antes._base ?? null :
 export const registros = () => [...LIVROS.values()].filter(l => !l.apagado).map(limpo);
 const quais = fn => [...LIVROS.values()].filter(r => !r.apagado && fn(r)).map(limpo);
 const qual = (id, fn) => { const r = LIVROS.get(id); return fn(r) && !r.apagado ? limpo(r) : null; };
-export const livros = () => quais(ehLivro);
+/** Os livros da estante de verdade: os que ocupam lugar na sala, na busca, na contagem e no plano de arrumação. */
+export const livros = () => quais(r => ehLivro(r) && !r.fora);
+/** Todos os livros de que o app sabe alguma coisa, inclusive os lidos que não estão na estante. */
+export const leituras = () => quais(ehLivro);
 export const trilhas = () => quais(ehTrilha);
 /** Os temas de perguntas. */
 export const questoes = () => quais(ehQuestoes);
@@ -136,7 +141,7 @@ export const questoesApagadas = () => [...LIVROS.values()].filter(r => r.apagado
 export const livro = id => qual(id, ehLivro);
 export const trilha = id => qual(id, ehTrilha);
 export const tema = id => qual(id, ehQuestoes);
-export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].find(x => !x.apagado && x.isbn === isbn); return l ? limpo(l) : null; };
+export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].find(x => !x.apagado && !x.fora && x.isbn === isbn); return l ? limpo(l) : null; };
 
 /**
  * Cria ou altera. Com `id` existente, muda só os campos enviados. Devolve o livro guardado.
@@ -156,7 +161,16 @@ async function gravarVarios(varios, { automatico = false } = {}) {
     l._base = baseDe(antes);
     return l;
   };
-  for (const d of varios) novos.push(preparar(d, automatico));
+  // livro que chega à estante e já era conhecido como lido fora dela: é o mesmo, e mantém a nota, a data e as anotações
+  const deFora = quais(r => ehLivro(r) && r.fora);
+  const chega = d => {
+    if (d.id || d.fora || !ehLivro(d) || !deFora.length) return d;
+    const isbn = novoLivro(d).isbn, f = (isbn && deFora.find(l => l.isbn === isbn)) || (d.titulo && mesmoLivro({ ...d, autores: d.autores || [] }, deFora));
+    if (!f) return d;
+    deFora.splice(deFora.indexOf(f), 1);
+    return { ...Object.fromEntries(Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))), id: f.id, fora: false };
+  };
+  for (const d of varios) novos.push(preparar(chega(d), automatico));
 
   // o passo guarda uma cópia do nome do livro, para o dia em que ele sair da estante (regra 14)
   // e a base de uma resposta também (regra 38), a não ser que ela tenha o nome de uma nota do Obsidian
@@ -289,11 +303,13 @@ export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = nul
       if (meu) pares.push([v.id, { ...meu, alteradoEm: Math.max(meu.alteradoEm, v.alteradoEm || 0) + 1, _pendente: true, _base: null }]);
       continue;
     }
-    const veio = { ...novoRegistro(v), bibliotecaId: BIBLIOTECA.id };
+    // versão antiga do app não conhece estes campos e os devolve em falta: valem os daqui, que sobem de novo
+    const faltam = ehLivro(v) && meu ? CAMPOS_NOVOS.filter(c => !(c in v) && meu[c]) : [];
+    const veio = { ...novoRegistro(faltam.length ? { ...v, ...Object.fromEntries(faltam.map(c => [c, meu[c]])) } : v), bibliotecaId: BIBLIOTECA.id };
     // o mesmo arquivo trazido em dois aparelhos antes de eles se conhecerem: sem versão em comum, junta sem perder o que foi escrito
     if (ehQuestoes(veio) && meu?._pendente && !meu._base && !veio.apagado && !meu.apagado) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
     else if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
-    else if (!meu || meu.alteradoEm < v.alteradoEm) pares.push([v.id, { ...veio, _pendente: false, _base: null }]);
+    else if (!meu || meu.alteradoEm < v.alteradoEm) pares.push([v.id, faltam.length ? { ...veio, alteradoEm: v.alteradoEm + 1, _pendente: true, _base: novoRegistro(v) } : { ...veio, _pendente: false, _base: null }]);
     // o daqui vale, mas agora se sabe o que o servidor tem: a próxima edição do outro lado se junta em cima disto
     else if (meu._pendente && !meu._base) pares.push([v.id, { ...meu, _base: veio }]);
   }

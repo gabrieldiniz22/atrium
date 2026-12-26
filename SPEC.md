@@ -7,11 +7,12 @@ Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o dono do p
 1. No celular, apontar a câmera para o código de barras (ISBN) de um livro atrás do outro e ter cada um cadastrado, com título, autor e medidas preenchidos quando a base tiver.
 2. No computador, cadastrar por ISBN, por título, à mão ou colando uma lista.
 3. Ver a biblioteca em uma sala, com cada livro em altura, espessura e cor proporcionais às reais, e também só as lombadas ou uma lista.
-4. Ordenar por conteúdo, tamanho e cor, e também por trilha de leitura, status, frequência de uso, época do autor, autor, título e data de cadastro. Sempre com um critério principal e um segundo critério dentro dele.
+4. Ordenar por conteúdo, tamanho e cor, e também por trilha de leitura, status, nota, frequência de uso, época do autor, autor, título e data de cadastro. Sempre com um critério principal e um segundo critério dentro dele.
 5. Informar os móveis que tem (largura e altura das prateleiras) e receber o plano de arrumação: qual livro vai em qual prateleira, em que ordem.
 6. Ter os mesmos dados no celular e no computador.
 7. Montar trilhas de leitura com os seus livros, seguir passo a passo e olhar para trás no fim.
 8. Ter em um lugar só o que aprendeu: as perguntas que quer saber responder, por tema, com a resposta escrita por ele, e as frases e anotações que ficaram das leituras. Treinar as respostas em voz alta.
+9. Trazer do Skoob os livros lidos, com nota, data e resenha.
 
 ## Fora desta versão
 
@@ -52,7 +53,10 @@ Livro (`js/modelo.js`, função `novoLivro`):
 | status | '', 'quero', 'lendo', 'lido' | |
 | uso | 0 a 3 | 0 não informado, 1 raro, 2 às vezes, 3 sempre |
 | local | null ou {movelId, prateleira, posicao} | prateleira e posição começam em 0; prateleira 0 é a de cima |
-| notas | texto | |
+| notas | texto | anotações e resenha |
+| avaliacao | 0 a 5, de meio em meio | a nota da pessoa; 0 é sem nota |
+| lidoEm | 'AAAA-MM-DD' ou '' | |
+| fora | booleano | lido, mas não está na estante: não ocupa lugar na sala, na busca, na contagem nem no plano |
 | buscar | booleano | verdadeiro enquanto a busca do ISBN não trouxe resposta |
 | criadoEm, alteradoEm | número (ms) | |
 | apagado | booleano | apagar marca, não remove, para a sincronização saber |
@@ -91,6 +95,10 @@ A tela mostra também as perguntas dos livros que estão sendo lidos, as marcada
 
 As perguntas entram e saem no formato das notas do Obsidian da pessoa (`js/questoes.js`). O tema guarda, em resumos curtos, o que o Obsidian tinha da última vez (`cofre.visto`) e o que o app mandou para lá (`cofre.levado`). Com isso sabe qual lado mudou cada campo, junta sozinho e só pergunta quando os dois mudaram o mesmo texto. No Chrome e no Edge do computador, um botão acerta os dois lados direto na pasta.
 
+## O Skoob
+
+O Skoob não exporta e fechou a API pública em setembro de 2025. O arquivo sai de lá por uma extensão do Chrome ou por programas de terceiros, em CSV no formato do Goodreads ou em JSON. O app lê esse arquivo (`js/skoob.js`) e mostra o que muda antes de guardar. Livro que já está aqui recebe só o que faltava. Livro lido que não está na estante entra como leitura (`fora`), a não ser que a pessoa diga que o tem em casa: aparece em Aprendizados, pode ser base de uma resposta e acende a estrela na cúpula. O que ela ainda quer ler fica no Skoob. O app não pede senha nem fala com o Skoob.
+
 ## Contratos entre os módulos
 
 Base (pronta; mude só se houver erro, e avise):
@@ -125,7 +133,7 @@ Trilhas:
 Aprendizados:
 
 - `js/questoes.js`: o modelo, `lerNotas(texto)`, `escreverNota(tema)`, `juntarArquivo(tema, lida, escolhas)`, `juntarQuestoes(base, minha, dela)`. Sem tela e sem armazenamento.
-- `js/dados.js`: `questoes`, `tema`, `mudarTema(id, fn)`. `js/busca.js`: `livroDasBases(livros)`, `perguntasDoLivro(livroId, temas, achar)`.
+- `js/dados.js`: `questoes`, `tema`, `mudarTema(id, fn)`, `leituras()` (todos os livros, inclusive os de fora; `livros()` são só os da estante). `js/busca.js`: `livroDasBases(livros)`, `perguntasDoLivro(livroId, temas, achar)`.
 - `js/telas/aprendizados.js` (tudo e um tema), `js/telas/pergunta.js` (as folhas e a conversa com o Obsidian), `js/telas/voz.js` (responder em voz alta). `js/arquivos.js`: baixar, compartilhar, gravar em uma pasta.
 
 Sala:
@@ -185,6 +193,8 @@ Sincronização:
 39. O app não escreve, não completa e não corrige resposta. Nas telas de aprendizados vale a regra 20: sem porcentagem, contagem de respondidas, dias, prazo nem elogio.
 40. Aparelho com a versão antiga do app não recebe os temas, e o que ele devolver em branco não estraga os da planilha nem os dos outros. Depois de atualizar, ele os recebe inteiros.
 41. O filtro ligado na estante está sempre à vista, e um toque o tira. Todo painel suspenso fecha com Escape e devolve o foco ao botão.
+42. Livro lido fora da estante não conta como livro dela. Quando chega de verdade, por câmera, busca ou lista, é o mesmo livro e mantém nota, data e resenha. A versão antiga do app, que não conhece esses campos, não os apaga.
+43. Trazer do Skoob só acrescenta: situação, nota, data, resenha ou dado que a pessoa já tenha aqui não muda. Trazer o mesmo arquivo de novo não faz nada, e a importação inteira pode ser desfeita.
 
 ## Texto e visual
 

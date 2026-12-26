@@ -9,6 +9,7 @@ export const CRITERIOS = [
   { id: 'cor', nome: 'Cor' },
   { id: 'trilha', nome: 'Trilha de leitura' },
   { id: 'status', nome: 'Status' },
+  { id: 'avaliacao', nome: 'Nota' },
   { id: 'uso', nome: 'Frequência de uso' },
   { id: 'epoca', nome: 'Época do autor' },
   { id: 'autor', nome: 'Autor' },
@@ -152,6 +153,10 @@ const LEITORES = {
   status(l) {
     const i = ORDEM_STATUS.indexOf(l.status);
     return i < 0 ? sem('Sem status informado') : { id: l.status, rotulo: STATUS[l.status], grupo: [i], fino: [] };
+  },
+  avaliacao(l) {
+    const n = l.avaliacao;
+    return n > 0 ? { id: 'n' + n, rotulo: n === .5 ? 'Meia estrela' : `${Math.floor(n)} ${n < 2 ? 'estrela' : 'estrelas'}${n % 1 ? ' e meia' : ''}`, grupo: [-n], fino: [] } : sem('Sem nota');
   },
   uso(l) {
     return USOS[l.uso] ? { id: String(l.uso), rotulo: 'Usados ' + USOS[l.uso].toLowerCase(), grupo: [-l.uso], fino: [] } : sem('Sem uso informado');

@@ -9,6 +9,7 @@ import { lerLista } from '../importar.js';
 import { abrirFicha } from './ficha.js';
 import { capaDe, lombada, semTitulo } from './pecas.js';
 import { abrirCompletar, incompleto } from './completar.js';
+import { folhaSkoob } from './skoob.js';
 
 /* ---------- cadastro, sem tela ---------- */
 
@@ -246,6 +247,7 @@ export function montar(el) {
     h('button', { type: 'submit' }, icone('busca', 20), 'Buscar'), recado, achados);
 
   const colar = h('button', { type: 'button', class: 'ad-colar', onclick: abrirLista }, icone('lista', 20), 'Colar uma lista');
+  const doSkoob = h('button', { type: 'button', class: 'ad-colar', onclick: () => folhaSkoob() }, icone('trazer', 20), 'Trazer do Skoob');
 
   /* listas */
   const contagem = h('small', { class: 'numero' });
@@ -342,7 +344,7 @@ export function montar(el) {
   function falhou(e) { console.error(e); aviso('Não foi possível guardar. Veja se há espaço livre no aparelho e tente de novo.'); }
 
   /* montagem */
-  const entradas = h('div', { class: 'ad-entradas' }, noCelular ? [areaCamera, formulario, colar] : [formulario, areaCamera, colar]);
+  const entradas = h('div', { class: 'ad-entradas' }, [...(noCelular ? [areaCamera, formulario] : [formulario, areaCamera]), h('div', { class: 'acoes' }, colar, doSkoob)]);
   const listas = h('div', { class: 'ad-listas' }, secaoLidos, secaoPendentes, secaoMedidas);
   el.append(h('header', {}, h('h1', {}, 'Adicionar'), contagem), h('div', { class: 'ad-colunas' }, entradas, listas));
   if (cameraAberta) { abrirCamera(); pintar(); } else fecharCamera();

@@ -231,7 +231,7 @@ function cabecalho(linha) {
 }
 
 /** Linhas de um CSV, respeitando aspas, aspas dobradas e quebra de linha dentro de aspas. */
-function partir(texto, sep) {
+export function partir(texto, sep) {
   const linhas = [];
   let celulas = [], atual = '', aspas = false, linha = 1, inicio = 1;
   const fechar = () => { celulas.push(atual); linhas.push(Object.assign(celulas, { linha: inicio })); celulas = []; atual = ''; };

@@ -355,7 +355,7 @@ test('CSV abre certo no Excel em português', async () => {
   await D.salvarLivro({ titulo: 'Um; dois', autores: ['A', 'B'], isbn: '9788535914849', altura: 21.5, ano: -380, status: 'lendo', uso: 3, local: { movelId: 'm1', prateleira: 0 }, notas: 'a\n"b"' });
   const csv = C.exportarCSV(D.livros());
   assert.ok(csv.startsWith('\ufeffTítulo;')); assert.ok(csv.endsWith('\r\n'));
-  assert.equal(csv.split('\r\n')[1], '"Um; dois";;A, B;;Lendo;Sempre;;;978-8535914849;21,5;;;;;-380;;Sala, prateleira 1;"a\n""b"""');
+  assert.equal(csv.split('\r\n')[1], '"Um; dois";;A, B;;Lendo;;;Sim;Sempre;;;978-8535914849;21,5;;;;;-380;;Sala, prateleira 1;"a\n""b"""');
 });
 
 test('JSON: vai inteiro para um aparelho vazio, repetir não duplica e a chave não vai junto', async () => {

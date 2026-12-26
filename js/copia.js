@@ -56,7 +56,7 @@ export function exportarCSV(livros) {
   const moveis = new Map(D.biblioteca().moveis.map(m => [m.id, m.nome || 'Móvel sem nome'])), lugar = lugarNasTrilhas(D.trilhas());
   const colunas = [
     ['Título', l => l.titulo], ['Subtítulo', l => l.subtitulo], ['Autores', l => l.autores.join(', ')], ['Tema', l => l.tema],
-    ['Status', l => STATUS[l.status]], ['Uso', l => USOS[l.uso]], ['Trilha', l => lugar.get(l.id)?.nome], ['Ordem na trilha', l => lugar.get(l.id)?.numero],
+    ['Status', l => STATUS[l.status]], ['Nota', l => l.avaliacao || null], ['Lido em', l => l.lidoEm], ['Na estante', l => (l.fora ? 'Não' : 'Sim')], ['Uso', l => USOS[l.uso]], ['Trilha', l => lugar.get(l.id)?.nome], ['Ordem na trilha', l => lugar.get(l.id)?.numero],
     // com o hífen depois do 978 o Excel mostra o número inteiro, em vez de 9,78857E+12
     ['ISBN', l => l.isbn && l.isbn.slice(0, 3) + '-' + l.isbn.slice(3)],
     ['Altura (cm)', l => l.altura], ['Largura (cm)', l => l.largura], ['Espessura (cm)', l => l.espessura], ['Cor', l => l.cor],
@@ -83,7 +83,7 @@ export function exportarTrilhasCSV(trilhas, livros) {
 /* ---------- JSON ---------- */
 
 /** Tudo da biblioteca em um arquivo. A chave e o endereço da planilha ficam de fora. */
-export const exportarJSON = () => JSON.stringify({ app: 'estante', versao: VERSAO, exportadoEm: new Date().toISOString(), biblioteca: D.biblioteca(), livros: D.livros(), trilhas: D.trilhas(), questoes: D.questoes() }, null, 1);
+export const exportarJSON = () => JSON.stringify({ app: 'estante', versao: VERSAO, exportadoEm: new Date().toISOString(), biblioteca: D.biblioteca(), livros: D.leituras(), trilhas: D.trilhas(), questoes: D.questoes() }, null, 1);
 
 function conferir(texto) {
   let a;
@@ -101,7 +101,7 @@ function conferir(texto) {
  */
 export async function importarJSON(texto) {
   const a = conferir(texto);
-  const atuais = D.livros();
+  const atuais = D.leituras();
   const porId = new Map(atuais.map(l => [l.id, l]));
   const assinatura = l => l.isbn || semAcento(l.titulo + '|' + l.autores.join('|'));
   const jaTem = new Set(atuais.map(assinatura));

@@ -65,7 +65,7 @@ export function folhaPergunta(temaId, perguntaId, { foco = '' } = {}) {
   const mudarBase = (id, campos) => guardar({ bases: p.bases.map(b => (b.id === id ? { ...b, ...campos } : b)) });
   const doLivro = l => ({ livroId: l.id, titulo: nomeDoLivro(l), autor: l.autores[0] || '' });
   const pintarBases = () => {
-    const achaLivro = livroDasBases(D.livros());
+    const achaLivro = livroDasBases(D.leituras());
     trocarFilhos(bases, p.bases.length ? h('ul', {}, p.bases.map(b => {
       const l = achaLivro(b), nome = nomeDaBase(b, l), onde = h('input', { type: 'text', maxlength: 160, value: b.detalhe, placeholder: 'Onde, como livro IV ou p. 12', 'aria-label': `Onde, em ${nome.titulo}`, autocomplete: 'off', 'data-foco': 'o' + b.id, onchange: () => mudarBase(b.id, { detalhe: onde.value }) });
       return h('li', {}, fio(l), h('div', {}, h('strong', {}, nome.titulo), nome.autor && h('small', {}, nome.autor), onde,

@@ -11,10 +11,11 @@ Aplicativo para organizar uma biblioteca pessoal. Primeiro usuário: o dono do p
 5. Informar os móveis que tem (largura e altura das prateleiras) e receber o plano de arrumação: qual livro vai em qual prateleira, em que ordem.
 6. Ter os mesmos dados no celular e no computador.
 7. Montar trilhas de leitura com os seus livros, seguir passo a passo e olhar para trás no fim.
+8. Ter em um lugar só o que aprendeu: as perguntas que quer saber responder, por tema, com a resposta escrita por ele, e as frases e anotações que ficaram das leituras. Treinar as respostas em voz alta.
 
 ## Fora desta versão
 
-Leitura de lombadas por foto com IA, contas com login, empréstimos, resenhas, loja de aplicativos. Na trilha: ponto, medalha, sequência de dias, meta, prazo, porcentagem, ranking, cadeado, notificação e mascote.
+Leitura de lombadas por foto com IA, contas com login, empréstimos, loja de aplicativos. Nas perguntas: resposta escrita por IA, correção automática e compartilhamento. Na trilha: ponto, medalha, sequência de dias, meta, prazo, porcentagem, ranking, cadeado, notificação e mascote.
 
 ## Decisões
 
@@ -62,6 +63,10 @@ Trilha: `{id, tipo:'trilha', nome, pergunta, trechos:[{id, nome}], passos:[passo
 
 Passo: `{id, livroId, titulo, autor, enunciado, pedido, parte, para, trecho, estado, inicio, fim, antes, nota}`. `estado` é '', 'lendo', 'lido', 'parte' ou 'deixado'. Com `livroId` é livro da estante; só com `titulo` é livro que a pessoa ainda não tem; sem os dois é passo em aberto. `titulo` e `autor` são a cópia que fica se o livro sair da estante. `antes` é o status que o livro tinha, para devolver ao parar. Datas são texto do dia local, 'AAAA-MM-DD'.
 
+Tema de perguntas: `{id, tipo:'questoes', nome, abertura, perguntas:[pergunta], cabecalho, cofre, criadoEm, alteradoEm, apagado}`. Também mora na caixa dos livros. O id começa com `questoes-` e sai do nome: o mesmo tema criado em dois aparelhos é um só.
+
+Pergunta: `{id, texto, resposta, explicacao, temObjecao, objecao, bases:[base], rever}`. Base: `{id, livroId, titulo, autor, link, detalhe}`. `link` é o nome exato da nota no Obsidian, quando veio de lá. Sem `livroId`, a tela procura na estante o livro de mesmo título e autor.
+
 ## A sala
 
 A estante abre em uma sala redonda, em três dimensões. Cada grupo da ordem escolhida ocupa um nicho, com o nome gravado; grupo grande continua no nicho seguinte. Os livros têm as medidas e as cores de verdade. Grupo pequeno mostra as capas, grupo grande mostra as lombadas, e um botão troca. Trocar a ordem faz os livros voarem para os nichos novos. Nicho sem livro é jardim. A luz é a da hora do aparelho, e o relógio de sol da planta a muda. Tocar em um livro o põe na mão: gira, abre, mostra a folha de rosto. Cada livro lido acende uma estrela na cúpula, sem número nem aviso de meta.
@@ -71,6 +76,20 @@ Quem prefere, ou o aparelho que não desenha em três dimensões, usa as lombada
 ## O mosaico
 
 Cada trilha tem um mosaico, sorteado pela identidade dela e sempre o mesmo. Cada passo é um pedaço do desenho. Ler assenta as pedras daquele pedaço, e o fundo toma a cor do livro; lido em parte deixa falhas; deixado entra em pedra sem cor e o desenho continua. A figura só se descobre lendo. O mosaico da trilha em curso aparece no fundo da água da sala. Em um passo em aberto, a pessoa pode pedir uma pista ("Azul, fino, em Sala, prateleira 2") e procurar na estante de verdade um livro esquecido. O que sustenta cada escolha está em `docs/trilha.md`.
+
+## O menu
+
+É uma cápsula de vidro azul, suspensa, com o realce que corre até a tela de agora. No celular fica embaixo: Estante, Trilhas, Aprendizados e Mais, que abre um painel com Arrumar e Ajustes; Adicionar é um botão redondo ao lado. No computador fica em cima e mostra tudo. Com um livro na mão, no celular, ela sai para dar lugar a ele. Os outros painéis (ordenar, mais ações) são da mesma matéria e do mesmo jeito: `suspenso(botao, painel)` em `js/ui.js`.
+
+A ordem da estante fica atrás do botão Ordenar. O filtro mora no mesmo painel e, ligado, aparece ao lado do botão.
+
+## Aprendizados
+
+Cada tema é um caderno de capa marmorizada, com até oito perguntas na ordem em que uma prepara a outra. Uma pergunta tem a resposta em uma frase, a explicação em um parágrafo, a objeção mais forte onde há disputa de verdade, e a base: os livros, notas e páginas de onde ela vem. As respostas são da pessoa; o app nunca escreve uma.
+
+A tela mostra também as perguntas dos livros que estão sendo lidos, as marcadas para rever e, em Das leituras, as frases guardadas nas trilhas, as respostas dadas no fim delas e as anotações dos livros. A busca procura em tudo. Terminar um passo da trilha convida às perguntas daquele livro, e a ficha do livro as lista.
+
+As perguntas entram e saem no formato das notas do Obsidian da pessoa (`js/questoes.js`). O tema guarda, em resumos curtos, o que o Obsidian tinha da última vez (`cofre.visto`) e o que o app mandou para lá (`cofre.levado`). Com isso sabe qual lado mudou cada campo, junta sozinho e só pergunta quando os dois mudaram o mesmo texto. No Chrome e no Edge do computador, um botão acerta os dois lados direto na pasta.
 
 ## Contratos entre os módulos
 
@@ -102,6 +121,12 @@ Trilhas:
 - `js/dados.js`: `trilhas`, `trilha`, `mudarTrilha(id, fn)`. Toda mudança parte da trilha como está agora, em uma gravação só com o status do livro.
 - `js/telas/trilhas.js` (todas, uma, olhar para trás), `js/telas/passo.js` (as folhas), `js/telas/tabua.js` (livros de pé e deitados, na sugestão e nos outros trechos).
 - `js/atrio/mosaico.js`: `criarMosaico({aoTocar})` para as telas, `mosaicoDaVez(trilhas, livroDe)` para a sala, `repartir(pedras, n, semente)` pura. `js/atrio/figuras.js` é gerado por `ferramentas/mosaicos.cjs`.
+
+Aprendizados:
+
+- `js/questoes.js`: o modelo, `lerNotas(texto)`, `escreverNota(tema)`, `juntarArquivo(tema, lida, escolhas)`, `juntarQuestoes(base, minha, dela)`. Sem tela e sem armazenamento.
+- `js/dados.js`: `questoes`, `tema`, `mudarTema(id, fn)`. `js/busca.js`: `livroDasBases(livros)`, `perguntasDoLivro(livroId, temas, achar)`.
+- `js/telas/aprendizados.js` (tudo e um tema), `js/telas/pergunta.js` (as folhas e a conversa com o Obsidian), `js/telas/voz.js` (responder em voz alta). `js/arquivos.js`: baixar, compartilhar, gravar em uma pasta.
 
 Sala:
 
@@ -150,11 +175,21 @@ Sincronização:
 29. O código de barras da quarta capa é o do ISBN do livro, e a câmera do app o lê.
 30. No mosaico, cada pedra é de um passo e nenhum passo fica sem pedra. A mesma trilha tem sempre a mesma figura e os mesmos pedaços, enquanto não mudar o número de passos.
 31. Busca sem resultado não esvazia a sala: avisa e oferece mostrar todos.
+32. Trazer uma nota e levar de volta sem mudar nada devolve o mesmo arquivo, byte a byte. Qualquer texto escrito no app vai e volta igual.
+33. Trazer a mesma nota de novo não duplica nada. O que mudou só no Obsidian entra, o que mudou só no app fica. Se o mesmo texto mudou nos dois, o app pergunta qual fica, uma vez. Arquivo velho não desfaz o que foi escrito depois.
+34. Pergunta que sumiu do arquivo só sai se a pessoa marcar. Linha sem lugar e texto que não cabe são avisados, nunca cortados em silêncio.
+35. Tema de perguntas nunca conta como livro nem como trilha.
+36. O mesmo tema mudado em dois aparelhos se junta pergunta a pergunta e campo a campo, mesmo quando a nota foi trazida nos dois antes de eles se conhecerem.
+37. Em voz alta, a resposta não está na página antes do toque, e só entram perguntas já respondidas.
+38. Livro apagado deixa a base com o nome. Corrigir o título do livro corrige a base, menos quando o nome é o de uma nota do Obsidian.
+39. O app não escreve, não completa e não corrige resposta. Nas telas de aprendizados vale a regra 20: sem porcentagem, contagem de respondidas, dias, prazo nem elogio.
+40. Aparelho com a versão antiga do app não recebe os temas, e o que ele devolver em branco não estraga os da planilha nem os dos outros. Depois de atualizar, ele os recebe inteiros.
+41. O filtro ligado na estante está sempre à vista, e um toque o tira. Todo painel suspenso fecha com Escape e devolve o foco ao botão.
 
 ## Texto e visual
 
 - Português do Brasil, frases curtas, tratamento por "você". Sem emoji, sem itálico, sem travessão, sem ponto do meio separando dados, sem maiúsculas em rótulo. A exceção são as inscrições na pedra e na faixa da sala.
-- Azul lápis da cúpula, vermelho das inscrições, ouro e pedra. O vermelho marca o que está ativo ou se pode mudar; o ouro faz esse papel sobre o azul. De dia o app é pedra clara, de noite é o céu; a pessoa pode fixar um dos dois em Ajustes.
+- Azul lápis da cúpula, vermelho das inscrições, ouro e pedra. Menu, painéis e botões por cima da cena são de vidro lápis, de cantos redondos, de dia e de noite. O vermelho marca o que está ativo ou se pode mudar; o ouro faz esse papel sobre o azul. De dia o app é pedra clara, de noite é o céu; a pessoa pode fixar um dos dois em Ajustes.
 - Junicode nos títulos, nas frases e nos livros, com a largura como recurso na lombada. Ysabeau nos controles e textos pequenos.
 - O alto de cada tela é um pedaço da cúpula. Na sala, a cena é o conteúdo e por cima dela fica só o que se usa.
 - Alvos de toque com 44 px ou mais, foco visível, contraste AA, `prefers-reduced-motion` respeitado. Funciona de 360 px a 1440 px sem rolagem lateral da página.

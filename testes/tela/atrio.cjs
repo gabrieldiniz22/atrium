@@ -16,6 +16,8 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     return { p, c, a, corre };
   };
   const onde = (a, t) => a(`(a,t)=>{const l=a.p.livros.find(l=>l.titulo===t),q=a.naTela(l.id),r=a.tela.getBoundingClientRect();return{x:q.x+r.left,y:q.y+r.top}}`, t);
+  /** Abre o campo escondido e escolhe o critério. */
+  const ordenarPor = async (p, nome) => { await p.getByRole('button', { name: /^Ordenar/ }).click(); await p.getByRole('radio', { name: nome, exact: true }).check(); };
   const caso = async (nome, fn) => { total++; try { await fn(); ok++; console.log('ok', nome); } catch (e) { console.log('FALHOU', nome, e.message.slice(0, 500)); } };
 
   await caso('apontar mostra o nome, tocar pega o livro, Escape devolve', async () => {
@@ -31,8 +33,12 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     const { p, c, corre } = await nova(); await p.locator('.at-palco').focus(); await p.keyboard.press('End'); assert.match(await p.locator('.at-sala [role=status]').innerText(), /Sem cor nem medida/); await p.keyboard.press('Enter'); assert.equal(await p.locator('.at-mao h2').innerText(), 'Sem cor nem medida'); await corre(1.5); await p.keyboard.press('Escape'); await corre(1.5); assert.equal(await p.evaluate(() => document.activeElement.className), 'at-palco'); await c.close();
   });
   await caso('trocar a ordem leva cada livro ao nicho certo', async () => {
-    const { p, c, a, corre } = await nova(); await p.getByLabel('Critério principal').selectOption('cor'); await p.waitForTimeout(200); assert.ok(await a('a=>a.voando')); await corre(4); assert.equal(await a('a=>a.voando'), false);
-    assert.deepEqual(await a('a=>a.p.vaos.map(v=>v.grupo.rotulo)').then(v => v.at(-1)), 'Sem cor informada'); assert.equal(await a('a=>a.p.lugares.size'), L.length); await c.close();
+    const { p, c, a, corre } = await nova(); assert.equal(await p.getByText('Ordenar por').isVisible(), false, 'escondido até o toque'); await ordenarPor(p, 'Cor'); await p.waitForTimeout(200); assert.ok(await a('a=>a.voando')); await corre(4); assert.equal(await a('a=>a.voando'), false);
+    assert.deepEqual(await a('a=>a.p.vaos.map(v=>v.grupo.rotulo)').then(v => v.at(-1)), 'Sem cor informada'); assert.equal(await a('a=>a.p.lugares.size'), L.length);
+    await p.keyboard.press('Escape'); await p.getByText('Ordenar por').waitFor({ state: 'hidden', timeout: 5000 }); assert.match(await p.getByRole('button', { name: /^Ordenar/ }).getAttribute('aria-label'), /por cor e, dentro dela, por tamanho/); await c.close();
+  });
+  await caso('filtro ligado fica à vista e sai com um toque', async () => {
+    const { p, c, a } = await nova(); await p.getByRole('button', { name: /^Ordenar/ }).click(); await p.getByLabel('Mostrar por tema').selectOption({ label: 'Literatura' }); await p.waitForTimeout(300); assert.equal(await a('a=>a.p.lugares.size'), 1); await p.keyboard.press('Escape'); await p.getByRole('button', { name: /Mostrando Literatura/ }).click(); await p.waitForTimeout(300); assert.equal(await a('a=>a.p.lugares.size'), L.length); await c.close();
   });
   await caso('busca filtra a sala; sem resultado, a sala fica como estava', async () => {
     const { p, c, a } = await nova(); const f = p.getByLabel(/Buscar por título/); await f.fill('agostinho'); await p.waitForTimeout(400); assert.equal(await a('a=>a.p.lugares.size'), 1); await f.fill('zzzz'); await p.waitForTimeout(400); assert.equal(await a('a=>a.p.lugares.size'), 1); assert.match(await p.locator('.at-nada').innerText(), /Nenhum livro/); await f.fill(''); await p.waitForTimeout(400); assert.equal(await a('a=>a.p.lugares.size'), L.length); assert.equal(await p.locator('.at-nada').isHidden(), true); await c.close();
@@ -41,7 +47,7 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     const { p, c, a, corre } = await nova(); const f = p.getByLabel('Hora da luz'); await f.fill('22'); await corre(4); assert.equal(await a('a=>a.hora'), 22); assert.equal(await p.evaluate(() => document.documentElement.dataset.luz), 'noite'); await f.fill('12'); assert.equal(await p.evaluate(() => document.documentElement.dataset.luz), 'dia');
     await p.evaluate(() => { location.hash = '#ajustes'; }); await p.getByRole('heading', { name: 'Ajustes' }).waitFor(); assert.equal(await a('a=>a.ligada'), false); await c.close();
   });
-  await caso('movimento reduzido: nada voa', async () => { const { p, c, a } = await nova({ calmo: true }); await p.getByLabel('Critério principal').selectOption('tamanho'); await p.waitForTimeout(300); assert.equal(await a('a=>a.voando'), false); assert.equal(await a('a=>a.u.uVoo.value'), 1); await c.close(); });
+  await caso('movimento reduzido: nada voa', async () => { const { p, c, a } = await nova({ calmo: true }); await ordenarPor(p, 'Tamanho'); await p.waitForTimeout(300); assert.equal(await a('a=>a.voando'), false); assert.equal(await a('a=>a.u.uVoo.value'), 1); await c.close(); });
   await caso('sem três dimensões, volta às lombadas', async () => { const { p, c } = await nova({ sem3d: true }); await p.locator('.es-lombada').first().waitFor({ timeout: 8000 }); assert.equal(await p.locator('.es-lombada').count(), L.length); assert.equal(await p.getByRole('button', { name: 'Ver a sala' }).count(), 0); await c.close(); });
   await caso('estante vazia convida a adicionar', async () => { const { p, c } = await nova({ livros: [] }); await p.getByRole('link', { name: 'Adicionar o primeiro livro' }).waitFor(); await c.close(); });
   await caso('livros de exemplo enchem a sala e não são guardados', async () => {
@@ -49,5 +55,11 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     assert.equal(await p.evaluate(async () => (await import('/js/dados.js')).registros().length), 0); await p.keyboard.press('Escape'); await corre(2); await p.getByRole('button', { name: 'Sair do exemplo' }).click(); await p.waitForTimeout(300); assert.equal(await a('a=>a.p.lugares.size'), 0); await c.close();
   });
   await caso('360 px: nada passa da tela', async () => { const { p, c, a } = await nova({ w: 360, h: 700 }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await a('(a)=>a.avisos.aoTocar(a.p.livros[0].id)'); const r = await p.evaluate(() => [...document.querySelectorAll('.at-mao button')].map(b => b.getBoundingClientRect()).every(r => r.left >= 0 && r.right <= innerWidth && r.height >= 44)); assert.ok(r); await c.close(); });
+  await caso('menu suspenso no celular: Mais abre, Escape fecha, o livro na mão o esconde', async () => {
+    const { p, c, a, corre } = await nova({ w: 390, h: 800 }); const mais = p.getByRole('button', { name: 'Mais', exact: true }), ajustes = p.getByRole('link', { name: 'Ajustes' }); assert.equal(await ajustes.isVisible(), false);
+    await mais.click(); await p.waitForTimeout(400); assert.ok(await ajustes.isVisible()); assert.equal(await mais.getAttribute('aria-expanded'), 'true'); await p.keyboard.press('Escape'); await ajustes.waitFor({ state: 'hidden', timeout: 5000 });
+    await a('(a)=>a.avisos.aoTocar(a.p.livros[0].id)'); await mais.waitFor({ state: 'hidden', timeout: 8000 }); await p.getByRole('button', { name: 'Devolver à estante' }).click(); await corre(2); await mais.waitFor({ timeout: 8000 });
+    const r = await p.evaluate(() => [...document.querySelectorAll('.nav-capsula > a, .nav-abre, .nav-adicionar')].map(x => x.getBoundingClientRect()).every(r => r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth)); assert.ok(r); await c.close();
+  });
   console.log(ok, 'de', total, erros); await b.close(); process.exit(ok === total && !erros.length ? 0 : 1);
 })();

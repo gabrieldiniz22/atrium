@@ -1,11 +1,12 @@
 // Tudo o que o app guarda no aparelho. A tela lê da memória; cada mudança vai para o IndexedDB.
 import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas } from './modelo.js';
 import { novaTrilha, novoPasso, passoDoLivro, juntarTrilhas } from './trilhas.js';
+import { ehQuestoes, estragada, novaNota, juntarQuestoes } from './questoes.js';
 
-// A trilha mora na mesma caixa dos livros, marcada com `tipo`: viaja, se junta e se confirma pelo mesmo caminho.
-const ehTrilha = r => r?.tipo === 'trilha';
-const novoRegistro = d => (ehTrilha(d) ? novaTrilha(d) : novoLivro(d));
-const juntarRegistros = (base, meu, dele) => (ehTrilha(dele) ? juntarTrilhas : juntarLivros)(base, meu, dele);
+// A trilha e o tema de perguntas moram na mesma caixa dos livros, marcados com `tipo`: viajam, se juntam e se confirmam pelo mesmo caminho.
+const ehTrilha = r => r?.tipo === 'trilha', ehLivro = r => !!r && !ehTrilha(r) && !ehQuestoes(r);
+const novoRegistro = d => (ehTrilha(d) ? novaTrilha(d) : ehQuestoes(d) ? novaNota(d) : novoLivro(d));
+const juntarRegistros = (base, meu, dele) => (ehTrilha(dele) ? juntarTrilhas : ehQuestoes(dele) ? juntarQuestoes : juntarLivros)(base, meu, dele);
 
 // Cada pasta do site tem os seus dados: uma cópia de teste na mesma conta não mexe nos livros de verdade.
 const NOME = 'estante:' + new URL('..', import.meta.url).pathname;
@@ -74,7 +75,8 @@ export async function abrir(adaptador, { canal: nomeCanal = adaptador ? null : N
   else {
     try { banco = await bancoIndexedDB(); } catch (e) { console.error('IndexedDB indisponível', e); banco = bancoEmMemoria(); }
   }
-  LIVROS = new Map((await banco.lerTudo('livros')).map(r => [r.chave, r.valor]));
+  // tema que uma versão antiga do app gravou como livro em branco não entra: a sincronização o traz inteiro de novo
+  LIVROS = new Map((await banco.lerTudo('livros')).filter(r => !estragada(r.valor)).map(r => [r.chave, r.valor]));
   const kv = Object.fromEntries((await banco.lerTudo('kv')).map(r => [r.chave, r.valor]));
   // uma chave por preferência: duas abas abertas não apagam a preferência uma da outra
   PREFS = Object.fromEntries(Object.entries(kv).filter(([c]) => c.startsWith('pref:')).map(([c, v]) => [c.slice(5), v]));
@@ -99,6 +101,7 @@ function receberDeOutraAba({ livros: ls = [], biblioteca: b, pref }) {
   let mudou = false;
   for (const l of ls) {
     const meu = LIVROS.get(l.id);
+    if (estragada(l)) continue;                 // a outra aba ainda está na versão antiga
     if (meu && meu.alteradoEm > l.alteradoEm) continue;
     LIVROS.set(l.id, l); mudou = true;
   }
@@ -123,10 +126,16 @@ const limpo = l => { const { _pendente, _base, ...resto } = l; return structured
 const baseDe = antes => (!antes ? null : antes._pendente ? antes._base ?? null : limpo(antes));
 
 export const registros = () => [...LIVROS.values()].filter(l => !l.apagado).map(limpo);
-export const livros = () => registros().filter(l => !ehTrilha(l));
-export const trilhas = () => registros().filter(ehTrilha);
-export const livro = id => { const l = LIVROS.get(id); return l && !l.apagado && !ehTrilha(l) ? limpo(l) : null; };
-export const trilha = id => { const t = LIVROS.get(id); return ehTrilha(t) && !t.apagado ? limpo(t) : null; };
+const quais = fn => [...LIVROS.values()].filter(r => !r.apagado && fn(r)).map(limpo);
+const qual = (id, fn) => { const r = LIVROS.get(id); return fn(r) && !r.apagado ? limpo(r) : null; };
+export const livros = () => quais(ehLivro);
+export const trilhas = () => quais(ehTrilha);
+/** Os temas de perguntas. */
+export const questoes = () => quais(ehQuestoes);
+export const questoesApagadas = () => [...LIVROS.values()].filter(r => r.apagado && ehQuestoes(r)).map(limpo);
+export const livro = id => qual(id, ehLivro);
+export const trilha = id => qual(id, ehTrilha);
+export const tema = id => qual(id, ehQuestoes);
 export const livroPorISBN = isbn => { const l = isbn && [...LIVROS.values()].find(x => !x.apagado && x.isbn === isbn); return l ? limpo(l) : null; };
 
 /**
@@ -150,11 +159,18 @@ async function gravarVarios(varios, { automatico = false } = {}) {
   for (const d of varios) novos.push(preparar(d, automatico));
 
   // o passo guarda uma cópia do nome do livro, para o dia em que ele sair da estante (regra 14)
-  const nomes = new Map(novos.filter(l => !ehTrilha(l) && l.titulo).map(l => [l.id, l]));
-  if (nomes.size) for (const t of [...LIVROS.values()].filter(r => ehTrilha(r) && !r.apagado && !novos.some(n => n.id === r.id)).concat(novos.filter(ehTrilha))) {
-    const passos = t.passos.map(p => { const l = nomes.get(p.livroId), c = l && novoPasso({ ...p, ...passoDoLivro(l) }); return c && (c.titulo !== p.titulo || c.autor !== p.autor) ? c : p; });
-    if (passos.every((p, i) => p === t.passos[i])) continue;
-    if (novos.includes(t)) t.passos = passos; else novos.push(preparar({ id: t.id, passos }, true));
+  // e a base de uma resposta também (regra 38), a não ser que ela tenha o nome de uma nota do Obsidian
+  const nomes = new Map(novos.filter(l => ehLivro(l) && l.titulo).map(l => [l.id, l]));
+  const comNome = x => { const l = !x.link && nomes.get(x.livroId), c = l && passoDoLivro(l); return c && (c.titulo !== x.titulo || c.autor !== x.autor) ? { ...x, titulo: c.titulo, autor: c.autor } : x; };
+  const renomeado = r => {
+    if (ehTrilha(r)) { const passos = r.passos.map(p => { const c = comNome(p); return c === p ? p : novoPasso(c); }); return passos.some((p, i) => p !== r.passos[i]) ? { passos } : null; }
+    const perguntas = r.perguntas.map(p => { const bases = p.bases.map(comNome); return bases.some((b, i) => b !== p.bases[i]) ? { ...p, bases } : p; });
+    return perguntas.some((p, i) => p !== r.perguntas[i]) ? { perguntas } : null;
+  };
+  if (nomes.size) for (const r of [...LIVROS.values()].filter(x => !ehLivro(x) && !x.apagado && !novos.some(n => n.id === x.id)).concat(novos.filter(x => !ehLivro(x)))) {
+    const muda = renomeado(r);
+    if (!muda) continue;
+    if (novos.includes(r)) Object.assign(r, muda); else novos.push(preparar({ id: r.id, ...muda }, true));
   }
   await banco.gravar('livros', novos.map(l => [l.id, l]));
   for (const l of novos) LIVROS.set(l.id, l);
@@ -170,6 +186,12 @@ export const mudarTrilha = emOrdem(async (id, fn) => {
   if (!r) return null;
   const { trilha: nova, livro: l = null } = r.tipo ? { trilha: r } : r;
   return (await gravarVarios([{ ...nova, id }, ...(l ? [l] : [])]))[0];
+});
+
+/** `fn` recebe o tema de perguntas como está agora e devolve o tema mudado, ou null para não mexer. */
+export const mudarTema = emOrdem(async (id, fn) => {
+  const t = tema(id), nova = t && fn(t);
+  return nova ? (await gravarVarios([{ ...nova, id }]))[0] : null;
 });
 
 export async function apagarLivro(id) { if (LIVROS.has(id)) await salvarLivro({ id, apagado: true }); }
@@ -261,8 +283,16 @@ export const mesclar = emOrdem(async ({ livros: vindos = [], biblioteca: b = nul
   const pares = [];
   for (const v of vindos) {
     if (!v || !v.id) continue;
-    const meu = LIVROS.get(v.id), veio = { ...novoRegistro(v), bibliotecaId: BIBLIOTECA.id };
-    if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
+    const meu = LIVROS.get(v.id);
+    if (estragada(v)) {
+      // um aparelho com a versão antiga subiu o tema em branco: o daqui, inteiro, volta a subir por cima
+      if (meu) pares.push([v.id, { ...meu, alteradoEm: Math.max(meu.alteradoEm, v.alteradoEm || 0) + 1, _pendente: true, _base: null }]);
+      continue;
+    }
+    const veio = { ...novoRegistro(v), bibliotecaId: BIBLIOTECA.id };
+    // o mesmo arquivo trazido em dois aparelhos antes de eles se conhecerem: sem versão em comum, junta sem perder o que foi escrito
+    if (ehQuestoes(veio) && meu?._pendente && !meu._base && !veio.apagado && !meu.apagado) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
+    else if (mudouNosDois(meu, veio)) pares.push([v.id, juntar(juntarRegistros, meu, veio)]);
     else if (!meu || meu.alteradoEm < v.alteradoEm) pares.push([v.id, { ...veio, _pendente: false, _base: null }]);
     // o daqui vale, mas agora se sabe o que o servidor tem: a próxima edição do outro lado se junta em cima disto
     else if (meu._pendente && !meu._base) pares.push([v.id, { ...meu, _base: veio }]);

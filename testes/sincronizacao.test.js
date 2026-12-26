@@ -1,54 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { criarGoogle } from './planilha-simulada.js';
-
-const RAIZ = fileURLToPath(new URL('..', import.meta.url));
-const URL_SERVIDOR = 'https://script.google.com/macros/s/AKfycbTeste_-1/exec';
-
-const PASTAS = [];
-test.after(() => { for (const p of PASTAS) rmSync(p, { recursive: true, force: true }); });
-
-/** Um aparelho é uma cópia inteira dos módulos, com memória e banco próprios. */
-async function aparelho() {
-  const pasta = mkdtempSync(join(tmpdir(), 'estante-')); PASTAS.push(pasta);
-  writeFileSync(join(pasta, 'package.json'), '{"type":"module"}');
-  for (const f of ['modelo', 'trilhas', 'dados', 'copia', 'instalar', 'sincronizar']) cpSync(join(RAIZ, 'js', f + '.js'), join(pasta, f + '.js'));
-  const de = f => import(pathToFileURL(join(pasta, f + '.js')).href);
-  const [D, S, C] = await Promise.all([de('dados'), de('sincronizar'), de('copia')]);
-  const banco = D.bancoEmMemoria();
-  await D.abrir(banco);
-  return { D, S, C, banco, titulos: () => D.livros().map(l => l.titulo).sort() };
-}
-
-/** Planilha ligada por uma rede que pode falhar antes ou depois de o servidor gravar. */
-function planilha() {
-  const g = criarGoogle();
-  const { id, chave } = g.chamar('configurar');
-  const rede = { falha: null, pedidos: [], aoReceber: null };
-  const fetch = async (url, o) => {
-    assert.equal(url, URL_SERVIDOR); assert.equal(o.method, 'POST'); assert.match(o.headers['Content-Type'], /^text\/plain/);
-    const falha = typeof rede.falha === 'function' ? rede.falha(JSON.parse(o.body)) : rede.falha;
-    if (falha === 'antes') throw new TypeError('Failed to fetch');
-    rede.pedidos.push(JSON.parse(o.body));
-    const texto = falha === 'pagina' ? '<!doctype html><title>Entrar</title>' : g.postar(o.body);
-    await rede.aoReceber?.(JSON.parse(o.body));
-    if (falha === 'depois') throw new TypeError('Failed to fetch');
-    return { status: 200, text: async () => texto };
-  };
-  return { g, id, chave, rede, fetch, conexao: { url: URL_SERVIDOR, chave }, linhas: () => g.aba('Livros').ler() };
-}
-
-async function dois() {
-  const p = planilha(), a = await aparelho(), b = await aparelho();
-  await a.S.conectar(p.conexao, p); await b.S.conectar(p.conexao, p);
-  const juntar = async () => { for (const x of [a, b, a]) assert.equal((await x.S.sincronizar(p)).estado, 'em dia'); };
-  return { p, a, b, juntar };
-}
+import { aparelho, dois, planilha, RAIZ, URL_SERVIDOR } from './aparelhos.js';
 
 /* ---------- o caminho comum ---------- */
 
@@ -409,9 +364,9 @@ test('JSON: vai inteiro para um aparelho vazio, repetir não duplica e a chave n
   await a.D.salvarVarios([{ titulo: 'Um', isbn: '9788535914849' }, { titulo: 'Outro exemplar', isbn: '9788535914849' }]);
   const texto = a.C.exportarJSON();
   assert.ok(!texto.includes(p.chave) && !texto.includes('script.google.com'));
-  assert.deepEqual(await c.C.importarJSON(texto), { novos: 2, atualizados: 0, iguais: 0, repetidos: 0, trilhas: 0 });
+  assert.deepEqual(await c.C.importarJSON(texto), { novos: 2, atualizados: 0, iguais: 0, repetidos: 0, trilhas: 0, temas: 0 });
   assert.deepEqual([c.D.biblioteca().nome, c.D.biblioteca().temas], ['A do primeiro', ['B', 'A']]);
-  assert.deepEqual(await c.C.importarJSON(texto), { novos: 0, atualizados: 0, iguais: 2, repetidos: 0, trilhas: 0 });
+  assert.deepEqual(await c.C.importarJSON(texto), { novos: 0, atualizados: 0, iguais: 2, repetidos: 0, trilhas: 0, temas: 0 });
   assert.equal(c.D.livros().length, 2); assert.equal(c.D.pendentes().livros.length, 2, 'o que entrou por cópia também sobe para a planilha');
 });
 
@@ -420,10 +375,10 @@ test('JSON: cópia velha não passa por cima, mais nova atualiza, apagado volta 
   const [x, y] = await a.D.salvarVarios([{ titulo: 'X', isbn: '9788535914849' }, { titulo: 'Y' }]);
   const copia = JSON.parse(a.C.exportarJSON());
   await a.D.salvarLivro({ id: x.id, titulo: 'X mudado' }); await a.D.apagarLivro(y.id);
-  assert.deepEqual(await a.C.importarJSON(JSON.stringify(copia)), { novos: 1, atualizados: 0, iguais: 1, repetidos: 0, trilhas: 0 });
+  assert.deepEqual(await a.C.importarJSON(JSON.stringify(copia)), { novos: 1, atualizados: 0, iguais: 1, repetidos: 0, trilhas: 0, temas: 0 });
   assert.deepEqual(a.titulos(), ['X mudado', 'Y']);
   copia.livros = [{ ...x, titulo: 'X do futuro', alteradoEm: Date.now() + 1e6 }, { ...x, id: 'outro' }, { titulo: 'y', autores: [] }, { titulo: 'Sem id' }, { titulo: 'Sem id' }];
-  assert.deepEqual(await a.C.importarJSON(JSON.stringify(copia)), { novos: 1, atualizados: 1, iguais: 0, repetidos: 3, trilhas: 0 });
+  assert.deepEqual(await a.C.importarJSON(JSON.stringify(copia)), { novos: 1, atualizados: 1, iguais: 0, repetidos: 3, trilhas: 0, temas: 0 });
   assert.deepEqual(a.titulos(), ['Sem id', 'X do futuro', 'Y']);
 });
 

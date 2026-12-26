@@ -1,0 +1,155 @@
+/* Aprendizados (ap-) e responder em voz alta (vz-). Cada tema é um caderno de capa marmorizada; dentro, a pergunta é o título e a resposta, o texto. */
+.ap-fraco { color: var(--tinta-2); }
+.ap-abertura { font: 400 25px/1.28 var(--fonte); text-wrap: pretty; }
+.ap-acoes { margin: 22px 0 26px; }
+.ap-acoes:empty { display: none; }
+.ap-area { min-height: 0; }
+.ap-convite { display: grid; gap: 18px; padding-top: 6px; }
+
+/* ---------- em cima: abas, busca e o menu ---------- */
+.ap-controles { display: grid; gap: 10px; margin-bottom: 26px; }
+.ap-abas { justify-self: stretch; }
+.ap-abas button { flex: 1; width: auto; min-height: 42px; padding: 0 20px; font-size: 17px; white-space: nowrap; }
+.ap-busca { position: relative; display: block; }
+.ap-busca .icone { position: absolute; left: 15px; top: 13px; color: var(--tinta-2); pointer-events: none; }
+.ap-busca input { padding-left: 44px; border-radius: 23px; }
+.ap-mais { position: relative; margin-left: auto; }
+.ap-menu { right: 0; top: calc(100% + 10px); width: max-content; min-width: 250px; transform-origin: calc(100% - 23px) 0; }
+.tela > header .ap-mais > button { border: 0; background: rgb(13 23 64 / .72); }
+.tela > header .ap-menu button { border: 0; background: none; }
+.tela > header .ap-menu button:hover { background: rgb(245 236 214 / .10); }
+.tela-aprendizados > header { position: relative; z-index: 4; }
+
+/* ---------- os cadernos ---------- */
+.ap-temas { display: grid; gap: 26px 20px; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); }
+.ap-caderno {
+  position: relative; display: grid; aspect-ratio: 3 / 4; min-width: 0; padding: 0; overflow: hidden; border: 0; border-radius: 5px 14px 14px 5px; text-decoration: none; color: #1b1a2e;
+  box-shadow: 0 1px 2px rgb(var(--sombra) / .4), 0 14px 26px -8px rgb(var(--sombra) / .5); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.3, 1.2, .4, 1), box-shadow .3s;
+}
+.ap-caderno canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* o lombo de couro, com o fio de ouro na dobra */
+.ap-caderno::before { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 15%; background: linear-gradient(90deg, rgb(0 0 0 / .42), rgb(255 255 255 / .14) 34%, rgb(0 0 0 / .10) 78%, rgb(0 0 0 / .34)) var(--lombo); border-right: 1.5px solid #d9ac4e; }
+.ap-rotulo { position: relative; z-index: 1; align-self: start; margin: 24% 10% 0 25%; min-height: 34%; padding: 12px 10px; display: grid; place-content: center; text-align: center; font: 400 clamp(19px, 5.4vw, 25px)/1.08 var(--fonte); text-wrap: balance; overflow-wrap: anywhere; background: #f5ecd6; border-radius: 3px; box-shadow: inset 0 0 0 4px #f5ecd6, inset 0 0 0 5px #b98a35, 0 1px 3px rgb(0 0 0 / .4); }
+a.ap-caderno:hover, a.ap-caderno:focus-visible { transform: perspective(900px) rotateY(-13deg); box-shadow: 0 2px 3px rgb(var(--sombra) / .4), 14px 20px 30px -8px rgb(var(--sombra) / .5); }
+.ap-novo { place-content: center; justify-items: center; gap: 8px; background: none; box-shadow: none; color: var(--tinta-2); border: 2px dashed var(--linha); border-radius: 14px; font: 400 22px/1.1 var(--fonte); }
+.ap-novo::before { display: none; }
+.ap-novo:hover { color: var(--tinta); border-color: var(--tinta-2); }
+
+.ap-lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linha); max-width: 860px; }
+.ap-lista li { border-bottom: 1px solid var(--linha); }
+.ap-lista a { display: grid; gap: 2px; min-height: 64px; align-content: center; padding: 10px 0; text-decoration: none; }
+.ap-lista a:hover .ap-texto { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ap-texto { font: 400 23px/1.16 var(--fonte); overflow-wrap: anywhere; }
+
+/* ---------- um tema ---------- */
+.tela > header.ap-alto { background: var(--ceu); isolation: isolate; }
+.ap-alto > canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+.ap-alto::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(80deg, rgb(9 15 46 / .88), rgb(9 15 46 / .62) 55%, rgb(9 15 46 / .28)); }
+.ap-alto h1 { outline: 0; overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.ap-perguntas { list-style: none; margin: 26px 0 0; padding: 0; counter-reset: q; border-top: 1px solid var(--linha); }
+.ap-perguntas > li { counter-increment: q; border-bottom: 1px solid var(--linha); }
+.ap-perguntas details { scroll-margin-top: 20px; }
+.ap-perguntas summary { display: grid; grid-template-columns: 36px minmax(0, 1fr) 20px; gap: 14px; align-items: start; padding: 17px 0 16px; cursor: pointer; list-style: none; }
+.ap-perguntas summary::-webkit-details-marker { display: none; }
+/* o número alterna vermelho e azul, como nas trilhas */
+.ap-perguntas summary::before { content: counter(q); font: 400 40px/.82 var(--fonte); color: var(--fita); text-align: right; font-variant-numeric: lining-nums; }
+.ap-perguntas > li:nth-child(even) summary::before { color: var(--anil); }
+.ap-perguntas summary::after { content: ''; width: 9px; height: 9px; margin: 7px 4px 0; border: solid var(--tinta-2); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .25s; }
+.ap-perguntas details[open] summary::after { rotate: -135deg; margin-top: 11px; }
+.ap-perguntas summary > span { display: grid; gap: 4px; }
+.ap-perguntas .ap-texto { font-size: 26px; }
+.ap-perguntas summary:hover .ap-texto { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.ap-marcada { color: var(--fita); font-weight: 600; }
+.ap-aberta { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 20px; padding: 2px 0 28px; }
+.ap-aberta h3 { font-size: 21px; margin-bottom: 6px; }
+.ap-resposta { display: grid; gap: 10px; font: 400 25px/1.3 var(--fonte); color: var(--anil); }
+.ap-explicacao { display: grid; gap: 10px; font-size: 18.5px; line-height: 1.55; }
+.ap-explicacao p { text-wrap: pretty; white-space: pre-line; }
+.ap-base ul, .ap-bases ul { list-style: none; margin: 0; padding: 0; }
+.ap-livro { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; min-height: 48px; padding: 5px 0; border: 0; border-radius: 0; background: none; font-weight: 450; text-align: left; justify-content: stretch; }
+.ap-livro > span:last-child { display: grid; line-height: 1.25; }
+.ap-obra { overflow-wrap: anywhere; }
+button.ap-livro .ap-obra { text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 3px; }
+button.ap-livro:hover .ap-obra { text-decoration-color: currentColor; }
+/* o dorso do livro, ou a folha solta de uma apostila */
+.ap-fio { --cor: var(--es-cru); align-self: stretch; width: 11px; min-height: 36px; border-radius: 1.5px; background: linear-gradient(90deg, rgb(0 0 0 / .28), rgb(255 255 255 / .2) 30%, rgb(0 0 0 / .05) 70%, rgb(0 0 0 / .3)) var(--cor); }
+.ap-fio.ap-folha { background: none; border: 1.5px solid var(--linha); clip-path: polygon(0 0, 60% 0, 100% 12%, 100% 100%, 0 100%); }
+.ap-rever[aria-pressed=true], .vz-rever[aria-pressed=true] { color: var(--fita); border-color: var(--fita); }
+.ap-rever[aria-pressed=true] .icone path, .vz-rever[aria-pressed=true] .icone path { fill: currentColor; }
+
+/* ---------- das leituras ---------- */
+.ap-leituras { display: grid; gap: 30px 48px; }
+.ap-leitura { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ap-leitura > div { display: grid; gap: 2px; min-width: 0; }
+.ap-leitura h3 { font-size: 25px; overflow-wrap: anywhere; }
+.ap-leitura h3 button { display: inline; min-height: 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--linha); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.ap-leitura h3 button:hover { text-decoration-color: currentColor; }
+.ap-trecho { margin-top: 8px; overflow-wrap: anywhere; }
+.ap-trecho p, .ap-trilha p { white-space: pre-line; }
+.ap-trecho p + p, .ap-trilha p + p { margin-top: 8px; }
+.ap-trecho button.simples { min-height: 44px; padding-inline: 0; font-size: 15.5px; font-weight: 500; color: var(--tinta-2); text-decoration-color: var(--linha); }
+.ap-trilha { display: grid; gap: 8px; max-width: 760px; }
+.ap-trilha + .ap-trilha { margin-top: 14px; }
+.ap-trilha h3 { font-size: 27px; }
+.ap-trilha a { font-size: 15.5px; color: var(--tinta-2); display: inline-flex; min-height: 44px; align-items: center; justify-self: start; }
+
+/* ---------- folhas ---------- */
+.ap-marca { display: flex; gap: 12px; align-items: start; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.ap-marca small { display: block; }
+.ap-bases li { display: grid; grid-template-columns: 14px minmax(0, 1fr) 46px; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linha); }
+.ap-bases li > div { display: grid; gap: 4px; justify-items: start; }
+.ap-bases li strong { font: 400 20px/1.2 var(--fonte); overflow-wrap: anywhere; }
+.ap-bases li input { margin-top: 4px; }
+.ap-bases li button.simples { padding-inline: 0; font-size: 15.5px; }
+.ap-outra { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.ap-conflito { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.ap-conflito legend { padding: 0 0 8px; font: 400 22px/1.2 var(--fonte); }
+.ap-conflito legend small { display: block; font: 450 15.5px/1.35 var(--texto); }
+.ap-lado { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: var(--raio); background: var(--parede); cursor: pointer; }
+.ap-lado:has(input:checked) { box-shadow: inset 0 0 0 2px var(--anil); }
+.ap-lado > span { display: grid; gap: 4px; min-width: 0; }
+.ap-lado span span { white-space: pre-line; overflow-wrap: anywhere; max-height: 11lh; overflow-y: auto; }
+.ap-aviso ul { margin: 6px 0 0; padding-left: 20px; color: var(--tinta-2); overflow-wrap: anywhere; }
+/* na ficha e na trilha: as perguntas que um livro ajuda a responder */
+.ap-ajuda { list-style: none; margin: 0; padding: 0; }
+.ap-ajuda a { display: flex; align-items: center; min-height: 44px; font: 400 20px/1.2 var(--fonte); text-decoration-color: var(--linha); text-underline-offset: 4px; }
+.ap-ajuda a:hover { text-decoration-color: currentColor; }
+
+/* ---------- em voz alta ---------- */
+dialog.vz { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; color: var(--marfim); background: linear-gradient(rgb(9 14 44 / .55), rgb(9 14 44 / .82) 250px, #0a1030 450px), var(--ceu) url(../imagens/cupula.webp) 50% 0 / auto 460px repeat-x; overscroll-behavior: contain; }
+dialog.vz:has(.vz-resposta) { background-image: linear-gradient(rgb(9 14 44 / .84), #0a1030 450px), url(../imagens/cupula.webp); }
+dialog.vz[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); animation: vz-abre .45s cubic-bezier(.2, .8, .3, 1); }
+@keyframes vz-abre { from { opacity: 0; transform: scale(1.04); } }
+.vz > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 14px 0 22px; font: 400 21px/1.2 var(--fonte); color: var(--dourado); }
+.vz-corpo { overflow-y: auto; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; gap: 30px; padding: 20px max(22px, calc((100vw - 860px) / 2)) calc(34px + env(safe-area-inset-bottom)); }
+.vz h2 { font-size: clamp(38px, 9.6vw, 76px); line-height: 1.04; outline: 0; overflow-wrap: anywhere; animation: vz-surge .6s cubic-bezier(.2, .8, .3, 1); }
+.vz-corpo:has(.vz-resposta) h2 { font-size: clamp(27px, 6vw, 42px); }
+.vz-resposta { display: grid; gap: 20px; font-size: 19px; line-height: 1.55; animation: vz-surge .5s cubic-bezier(.2, .8, .3, 1); }
+.vz-resposta p { white-space: pre-line; }
+.vz-resposta p + p { margin-top: 10px; }
+.vz-frase { font: 400 29px/1.26 var(--fonte); color: var(--dourado); }
+.vz-resposta h3 { font-size: 23px; margin-bottom: 6px; }
+.vz-base { font-size: 16.5px; color: #cdd3ea; }
+@keyframes vz-surge { from { opacity: 0; transform: translateY(18px); } }
+.vz .acoes button { min-height: 54px; padding-inline: 24px; border-radius: 27px; font-size: 18px; }
+.vz button.principal { background: var(--dourado); border-color: var(--dourado); color: #1a1433; }
+.vz-rever { background: rgb(245 236 214 / .08); border-color: rgb(245 236 214 / .3); color: var(--marfim); }
+.vz .vz-rever[aria-pressed=true] { color: var(--dourado); border-color: var(--dourado); }
+.vz :focus-visible { outline-color: var(--dourado); }
+
+@media (min-width: 860px) {
+  .ap-controles { grid-template-columns: auto minmax(0, 420px); justify-content: space-between; margin-bottom: 34px; }
+  .ap-abas button { padding: 0 28px; }
+  .ap-temas { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 34px 32px; }
+  .ap-rotulo { font-size: 26px; }
+  .ap-abertura { font-size: 30px; }
+  .ap-tema { max-width: 900px; }
+  .ap-perguntas summary { grid-template-columns: 64px minmax(0, 1fr) 20px; gap: 24px; padding: 22px 0 20px; }
+  .ap-perguntas summary::before { font-size: 60px; }
+  .ap-perguntas .ap-texto { font-size: 34px; line-height: 1.1; }
+  .ap-aberta { padding: 0 44px 38px 88px; gap: 24px; }
+  .ap-resposta { font-size: 30px; }
+  .ap-leituras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vz h2 { max-width: 18ch; }
+  .vz-corpo:has(.vz-resposta) h2 { max-width: none; }
+}

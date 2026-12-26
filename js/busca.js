@@ -392,6 +392,29 @@ export function mesmoLivro(dados, todos) {
     && (!l.autores.length || !autores.size || l.autores.some(a => autores.has(sobrenome(a))))) || null;
 }
 
+/**
+ * Encontra o livro de uma base de resposta: o que a pessoa ligou ou, sem isso, o de mesmo título e autor.
+ * "As virtudes fundamentais, Prefácio e Parte I" também acha "As virtudes fundamentais". Sem autor, não adivinha.
+ */
+export function livroDasBases(todos) {
+  const porId = new Map(todos.map(l => [l.id, l])), porTitulo = new Map();
+  for (const l of todos) for (const t of new Set([l.titulo, l.titulo + ' ' + (l.subtitulo || '')].map(chaveTitulo))) if (t) porTitulo.set(t, [...(porTitulo.get(t) || []), l]);
+  return b => {
+    if (b.livroId) return porId.get(b.livroId) || null;
+    if (!b.autor) return null;
+    const autor = sobrenome(b.autor);
+    for (const t of [b.titulo, b.titulo.split(/[,:(]/)[0]]) {
+      const l = porTitulo.get(chaveTitulo(t))?.find(x => x.autores.some(a => sobrenome(a) === autor));
+      if (l) return l;
+    }
+    return null;
+  };
+}
+/** As perguntas que um livro ajuda a responder: [{tema, pergunta}]. */
+export function perguntasDoLivro(livroId, temas, achar) {
+  return temas.flatMap(tema => tema.perguntas.filter(p => p.bases.some(b => achar(b)?.id === livroId)).map(pergunta => ({ tema, pergunta })));
+}
+
 // ISBN que as três bases responderam não conhecer: não adianta insistir sozinho, só quando a pessoa pede
 const DESCONHECIDOS = 'isbnsDesconhecidos';
 export const desconhecido = isbn => preferencia(DESCONHECIDOS, []).includes(isbn);

@@ -16,21 +16,55 @@
 .es-escolha:hover > span { background: var(--parede-2); }
 .es-escolha select:focus-visible + span { outline: 3px solid var(--fita); outline-offset: 3px; border-radius: 1px; }
 
+/* ---------- o campo de ordenar ---------- */
+.op-campo { position: relative; }
+.op-botao { gap: 10px; font-size: 17px; }
+.op-botao[aria-expanded=true] { background: var(--vidro-denso); color: var(--dourado); }
+.op-painel { left: 0; top: calc(100% + 10px); width: min(392px, calc(100vw - 32px)); padding: 16px 16px 12px; transform-origin: 60px 0; }
+.op-painel fieldset { border: 0; margin: 0; padding: 0; }
+.op-painel legend { padding: 0 2px 10px; font: 400 23px/1.1 var(--fonte); }
+.op-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.op-opcao { position: relative; display: block; cursor: pointer; }
+.op-opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.op-opcao span { display: grid; place-content: center; min-height: 44px; padding: 4px 15px; border-radius: 22px; background: rgb(245 236 214 / .10); font-size: 16px; font-weight: 580; transition: background .2s, color .2s; }
+.op-opcao:hover span { background: rgb(245 236 214 / .18); }
+.op-opcao input:checked + span { background: var(--dourado); color: #1a1433; font-weight: 660; }
+.op-opcao input:focus-visible + span { outline: 3px solid var(--marfim); outline-offset: 2px; }
+.op-linha { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; max-width: none; padding: 0 2px; font-size: 16.5px; }
+.op-linha > span:first-child { flex: none; color: #cdd3ea; }
+.op-linha .es-escolha { flex: 0 1 auto; min-width: 0; color: var(--dourado); font-weight: 600; }
+.op-linha .es-escolha > span { display: flex; align-items: center; gap: 7px; box-shadow: none; padding: 0; }
+.op-linha .es-escolha > span::after { content: ''; width: 7px; height: 7px; margin-top: -4px; flex: none; border: solid currentColor; border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
+.op-linha .es-escolha:hover > span { background: none; color: var(--marfim); }
+.op-linha select:focus-visible + span { outline-color: var(--marfim); border-radius: 6px; }
+.op-linha option { color: #131b3a; background: #f4f5f1; }
+.op-painel > fieldset + .op-linha { margin-top: 10px; }
+.op-painel .menu-risco { margin: 6px 2px; }
+.op-nota { display: block; padding: 2px 2px 6px; color: #cdd3ea; }
+
 .es-contagem { color: var(--tinta-2); white-space: nowrap; }
-.es-controles { display: grid; gap: 4px; margin-bottom: 18px; }
-.es-busca { display: flex; gap: 8px; margin-top: 8px; }
+.es-controles { position: relative; z-index: 3; display: grid; gap: 10px; margin-bottom: 18px; }
+.es-ordem { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.es-ativo { max-width: 100%; padding-right: 13px; font-size: 16px; color: var(--dourado); }
+.es-ativo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-busca { display: flex; gap: 8px; }
 .es-busca label { position: relative; flex: 1; min-width: 0; }
-.es-busca label .icone { position: absolute; left: 12px; top: 12px; color: var(--tinta-2); pointer-events: none; }
-.es-busca input { padding-left: 40px; }
-.es-modos { display: flex; }
-.es-modos button { padding: 0; width: 46px; color: var(--tinta-2); }
-.es-modos button { border-radius: 0; }
-.es-modos button + button { margin-left: -1px; }
-.es-modos button[aria-pressed=true] { background: var(--anil); color: var(--sobre-anil); border-color: var(--anil); }
+.es-busca label .icone { position: absolute; left: 15px; top: 13px; color: var(--tinta-2); pointer-events: none; }
+.es-busca input { padding-left: 44px; border-radius: 23px; }
+/* três modos em uma cápsula só */
+.es-modos { display: flex; flex: none; padding: 3px; border-radius: 23px; background: var(--parede-2); }
+.es-modos button { width: 46px; min-height: 40px; padding: 0; border: 0; border-radius: 20px; background: none; color: var(--tinta-2); }
+.es-modos button:hover { color: var(--tinta); }
+.es-modos button[aria-pressed=true] { background: var(--anil); color: var(--sobre-anil); }
+/* no celular, ordenar e modos em uma linha, a busca na outra */
+@media (max-width: 859px) {
+  .tela-estante:not(.com-atrio) .es-controles { grid-template-columns: minmax(0, 1fr) auto; }
+  .tela-estante:not(.com-atrio) .es-busca { display: contents; }
+  .tela-estante:not(.com-atrio) .es-busca label { grid-area: 2 / 1 / auto / -1; }
+  .tela-estante:not(.com-atrio) .es-modos { grid-area: 1 / 2; }
+}
 @media (min-width: 860px) {
-  .es-controles { grid-template-columns: minmax(0, 1fr) 440px; align-items: center; gap: 4px 24px; margin-bottom: 26px; }
-  .es-controles > .es-frase:first-child { grid-column: 1 / -1; }
-  .es-busca { margin-top: 0; }
+  .es-controles { grid-template-columns: minmax(0, 1fr) 460px; align-items: center; gap: 10px 24px; margin-bottom: 26px; }
   .es-frase { font-size: 32px; line-height: 46px; }
   .es-filtro { font-size: 22px; }
 }

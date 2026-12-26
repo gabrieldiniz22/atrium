@@ -4,7 +4,7 @@ import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
 import { descreverLocal } from '../arrumar.js';
 import { dizerLugar } from '../trilhas.js';
-import { h, icone, aviso } from '../ui.js';
+import { h, icone, aviso, suspenso } from '../ui.js';
 import { abrirFicha } from './ficha.js';
 import { criarSala, prepararSala } from './atrio.js';
 import { TEMAS_INICIAIS } from '../modelo.js';
@@ -17,7 +17,7 @@ export const quantos = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}
 export const nomeDoLivro = l => l.titulo || (l.isbn ? 'ISBN ' + l.isbn : 'Livro sem título');
 const autoresDe = l => (l.autores || []).join(', ');
 
-/* ---------- a frase de ordem ---------- */
+/* ---------- ordenar ---------- */
 
 /** Um select com cara de palavra: o texto aparece na frase e o controle nativo fica por cima. */
 export function escolha(rotulo, opcoes, valor, aoTrocar) {
@@ -37,19 +37,30 @@ export function escolha(rotulo, opcoes, valor, aoTrocar) {
 export const ORDEM_INICIAL = ['conteudo', 'tamanho'];
 const LIGACAO = { cor: 'dentro dela', uso: 'dentro dela', autor: 'no mesmo autor', epoca: 'no mesmo autor' };
 
-/** "Ordenar por [Conteúdo] e, dentro dele, por [Tamanho]". Chama `aoTrocar([principal, segundo])`. */
-export function fraseDeOrdem(ordem, aoTrocar) {
+/**
+ * O campo de ordenar: um botão que, tocado, abre o painel com os critérios. Fechado, não ocupa a tela.
+ * Chama `aoTrocar([principal, segundo])`. `junto` entra no fim do painel; com `dizer`, o botão mostra a ordem de agora.
+ */
+export function campoDeOrdem(ordem, aoTrocar, { junto = null, dizer = false } = {}) {
   let [p, s] = ordem;
-  const ligacao = h('span');
+  const nome = id => CRITERIOS.find(c => c.id === id).nome, minusculo = t => t[0].toLowerCase() + t.slice(1), grupo = 'ordem' + Math.random().toString(36).slice(2, 8);
+  const ligacao = h('span'), texto = h('span', {}), botao = h('button', { type: 'button', class: 'suspenso op-botao' }, icone('ordenar', 22), texto);
   const outros = () => CRITERIOS.filter(c => c.id !== p);
-  const trocar = () => { ligacao.textContent = ` e, ${LIGACAO[p] || (segundoSoDesempata(p) ? 'no empate' : 'dentro dele')}, por `; };
-  const principal = escolha('Critério principal', CRITERIOS, p, v => {
-    if (v === s) s = p;
-    p = v; segundo.definir(outros(), s); trocar(); aoTrocar([p, s]);
-  });
-  const segundo = escolha('Segundo critério', outros(), s, v => { s = v; aoTrocar([p, s]); });
-  trocar();
-  return h('p', { class: 'es-frase' }, 'Ordenar por ', principal, ligacao, segundo);
+  const pintar = () => {
+    const frase = LIGACAO[p] || (segundoSoDesempata(p) ? 'no empate' : 'dentro dele');
+    ligacao.textContent = `E, ${frase}, por`;
+    texto.textContent = dizer ? `Por ${minusculo(nome(p))} e ${minusculo(nome(s))}` : 'Ordenar';
+    botao.setAttribute('aria-label', `Ordenar. Agora, por ${minusculo(nome(p))} e, ${frase}, por ${minusculo(nome(s))}`);
+  };
+  const segundo = escolha('Segundo critério', outros(), s, v => { s = v; pintar(); aoTrocar([p, s]); });
+  const opcoes = CRITERIOS.map(c => h('label', { class: 'op-opcao' }, h('input', { type: 'radio', name: grupo, value: c.id, checked: c.id === p, onchange: () => {
+    if (c.id === s) s = p;
+    p = c.id; segundo.definir(outros(), s); pintar(); aoTrocar([p, s]);
+  } }), h('span', {}, c.nome)));
+  const painel = h('div', { class: 'op-painel', role: 'group', 'aria-label': 'Ordem dos livros' }, h('fieldset', {}, h('legend', {}, 'Ordenar por'), h('div', { class: 'op-opcoes' }, opcoes)), h('p', { class: 'op-linha' }, ligacao, segundo), junto);
+  suspenso(botao, painel);
+  pintar();
+  return h('div', { class: 'op-campo' }, botao, painel);
 }
 
 /* ---------- a lombada ---------- */
@@ -179,9 +190,6 @@ export function montar(el) {
 
   /* controles */
   const contagem = h('p', { class: 'es-contagem numero', role: 'status' });
-  const frase = fraseDeOrdem(ordem, nova => {
-    ordem = nova; salvarPreferencia('estante.ordem', ordem); trocarOrdem();
-  });
   const porStatus = escolha('Mostrar por status', FILTROS_STATUS, filtros.status, v => { filtros.status = v; desenhar(); });
   const porTema = escolha('Mostrar por tema', [], '', v => { filtros.tema = v; desenhar(); });
   const busca = h('input', {
@@ -195,10 +203,13 @@ export function montar(el) {
   }, icone(ic));
   const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('atrio', 'Ver a sala', 'sala'), botaoModo('lombadas', 'Ver só as lombadas', 'lombadas'), botaoModo('lista', 'Ver em lista', 'lista'));
   const botaoSala = modos.firstChild;
-  const emVarias = h('small', { class: 'es-nota', hidden: true }, 'Livro que está em duas trilhas aparece na mais antiga das abertas.');
-  const lupa = h('button', { type: 'button', class: 'so-icone es-lupa', 'aria-label': 'Buscar, filtrar e mudar o modo de ver', 'aria-expanded': 'false', onclick: () => { const a = controles.classList.toggle('aberta'); lupa.setAttribute('aria-expanded', String(a)); if (a) busca.focus({ preventScroll: true }); } }, icone('busca'));
-  const controles = h('div', { class: 'es-controles' + (Object.values(filtros).some(Boolean) ? ' aberta' : '') },
-    frase, lupa, emVarias, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
+  const emVarias = h('small', { class: 'op-nota', hidden: true }, 'Livro que está em duas trilhas aparece na mais antiga das abertas.');
+  const ordenar = campoDeOrdem(ordem, nova => { ordem = nova; salvarPreferencia('estante.ordem', ordem); trocarOrdem(); },
+    { junto: [emVarias, h('div', { class: 'menu-risco' }), h('p', { class: 'op-linha' }, h('span', {}, 'Mostrar'), porStatus), h('p', { class: 'op-linha' }, h('span', {}, 'Tema'), porTema)] });
+  // o filtro ligado fica à vista, e um toque o tira: ninguém procura um livro que está escondido
+  const soEstes = h('button', { type: 'button', class: 'suspenso es-ativo', hidden: true, onclick: () => limparFiltros(false) });
+  const lupa = h('button', { type: 'button', class: 'suspenso so-icone es-lupa', 'aria-label': 'Buscar e mudar o modo de ver', 'aria-expanded': 'false', onclick: () => { const a = controles.classList.toggle('aberta'); lupa.setAttribute('aria-expanded', String(a)); if (a) busca.focus({ preventScroll: true }); } }, icone('busca'));
+  const controles = h('div', { class: 'es-controles' + (filtros.busca ? ' aberta' : '') }, h('div', { class: 'es-ordem' }, ordenar, soEstes), lupa,
     h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
   const palco = h('div', { class: 'es-palco' });
   const resumo = h('div', { class: 'es-resumo', 'aria-hidden': 'true', hidden: true });
@@ -229,6 +240,9 @@ export function montar(el) {
     visiveis = filtrar(todos, filtros);
     contagem.textContent = vazia ? '' : visiveis.length === todos.length ? quantos(todos.length, 'livro', 'livros') : `${numero(visiveis.length)} de ${quantos(todos.length, 'livro', 'livros')}`;
     for (const b of modos.children) b.setAttribute('aria-pressed', b.dataset.modo === modo);
+    const so = [filtros.status && FILTROS_STATUS.find(f => f.id === filtros.status).nome, filtros.tema && porTema.querySelector('select').selectedOptions[0]?.textContent].filter(Boolean).join(', ');
+    soEstes.hidden = !so; soEstes.setAttribute('aria-label', `Mostrando ${so}. Tirar o filtro`);
+    soEstes.replaceChildren(h('span', {}, so[0]?.toUpperCase() + so.slice(1)), icone('fechar', 18));
     if (emSala) desenharSala();
     else if (vazia) desenharVazia();
     else if (!visiveis.length) desenharNada();
@@ -328,15 +342,16 @@ export function montar(el) {
     if (el.isConnected) { ler(); desenhar(); }
   }
 
-  function limparFiltros() {
-    Object.assign(filtros, { busca: '', status: '', tema: '' });
-    busca.value = ''; porStatus.definir(FILTROS_STATUS, ''); ler(); desenhar(); busca.focus({ preventScroll: true });
+  function limparFiltros(tudo = true) {
+    Object.assign(filtros, { status: '', tema: '' }, tudo ? { busca: '' } : null);
+    busca.value = filtros.busca; porStatus.definir(FILTROS_STATUS, ''); ler(); desenhar();
+    (tudo && busca.offsetWidth ? busca : ordenar.firstChild).focus({ preventScroll: true });
   }
 
   function desenharNada() {
     palco.className = 'es-palco';
     palco.replaceChildren(h('div', { class: 'es-nada' }, h('p', {}, 'Nenhum livro com essa busca e esses filtros.'),
-      h('button', { type: 'button', onclick: limparFiltros }, 'Mostrar todos os livros')));
+      h('button', { type: 'button', onclick: () => limparFiltros() }, 'Mostrar todos os livros')));
   }
 
   /* ---------- troca de ordem e atualização ---------- */

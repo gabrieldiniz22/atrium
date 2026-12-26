@@ -1,11 +1,11 @@
 // A ficha do livro: tudo editável, guardado a cada campo, sem botão de salvar.
 import { h, icone, aviso, abrirFolha, campo } from '../ui.js';
 import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js';
-import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, questoes, livros, aoMudar } from '../dados.js';
+import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, questoes, leituras, aoMudar } from '../dados.js';
 import { dizerLugar, novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
 import { completarLivro, desconhecido, emFila, livroDasBases, perguntasDoLivro } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
-import { capaDe, cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
+import { campoDeNota, capaDe, cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
 export { lombada, semTitulo };
 
 /** Acrescenta um tema à biblioteca. Devolve o nome que já existia quando só mudam acento ou maiúsculas. */
@@ -119,6 +119,18 @@ export function abrirFicha(id) {
   }
   partes.push(pintarTopo);
 
+  /* ---------- a leitura ---------- */
+
+  const nota = campoDeNota({ ler: () => atual.avaliacao, gravar: v => guardar({ avaliacao: v }) }); partes.push(nota.pintar);
+  const lidoEm = h('input', { type: 'date', max: '2999-12-31', onchange: () => guardar({ lidoEm: lidoEm.value }) }), quando = campo('Lido em', lidoEm);
+  const pintarLido = () => { if (document.activeElement !== lidoEm) lidoEm.value = atual.lidoEm; quando.hidden = atual.status !== 'lido' && !atual.lidoEm; };
+  pintarLido(); partes.push(pintarLido);
+  const fora = h('input', { type: 'checkbox', onchange: async () => {
+    // fora da estante não ocupa lugar: o de antes fica livre para outro livro
+    if (await guardar({ fora: fora.checked, ...(fora.checked ? { local: null } : {}) })) aviso(fora.checked ? 'Saiu da estante. A leitura continua em Aprendizados.' : 'Está na estante.');
+  } }), pintarFora = () => { fora.checked = atual.fora; };
+  pintarFora(); partes.push(pintarFora);
+
   /* ---------- tema ---------- */
 
   const NOVO = '\u0000novo';
@@ -169,7 +181,7 @@ export function abrirFicha(id) {
 
   const ajuda = h('ul', { class: 'ap-ajuda' }), respostas = h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Perguntas que este livro ajuda a responder'), ajuda);
   function pintarPerguntas() {
-    const quais = perguntasDoLivro(id, questoes(), livroDasBases(livros()));
+    const quais = perguntasDoLivro(id, questoes(), livroDasBases(leituras()));
     respostas.hidden = !quais.length;
     ajuda.replaceChildren(...quais.map(x => h('li', {}, h('a', { href: `#aprendizados?n=${encodeURIComponent(x.tema.id)}&p=${encodeURIComponent(x.pergunta.id)}`, onclick: () => folha.fechar() }, x.pergunta.texto))));
   }
@@ -253,7 +265,9 @@ export function abrirFicha(id) {
     }),
     texto('Autores', 'autores', { mostrar: l => l.autores.join('; '), ler: v => v.split(';').map(s => s.trim()).filter(Boolean), ajuda: 'Se houver mais de um, separe com ponto e vírgula.' }),
     campo('Tema', tema), novoTema,
-    opcoes('Leitura', 'status', Object.entries(STATUS), ''),
+    opcoes('Leitura', 'status', Object.entries(STATUS), ''), quando,
+    h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Sua nota'), nota.el),
+    texto('Notas e resenha', 'notas', { controle: h('textarea', {}), ler: v => v }),
     opcoes('Uso', 'uso', Object.entries(USOS).map(([v, n]) => [Number(v), n]), 0),
     h('fieldset', { class: 'fi-grupo' }, h('legend', {}, 'Trilhas de leitura'), nasTrilhas, h('div', { class: 'acoes' }, porNaTrilha), escolherTrilha),
     respostas,
@@ -279,8 +293,8 @@ export function abrirFicha(id) {
         h('div', { class: 'fi-medidas' },
           texto('Ano', 'ano', inteiro(-3000, new Date().getFullYear() + 1, 'Um ano com até quatro números.')),
           texto('Páginas', 'paginas', inteiro(1, 20000, 'Só o número de páginas.')),
-          texto('Idioma', 'idioma')),
-        texto('Notas', 'notas', { controle: h('textarea', {}), ler: v => v }))),
+          texto('Idioma', 'idioma')))),
+    h('label', { class: 'ap-marca' }, fora, h('span', {}, 'Não está na minha estante', h('small', {}, 'Foi emprestado, é digital ou não é mais meu. A leitura, a nota e as anotações continuam.'))),
     h('div', { class: 'fi-fim' }, h('button', { type: 'button', class: 'perigo', onclick: apagar }, icone('apagar', 20), 'Apagar livro')),
   ];
 

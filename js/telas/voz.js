@@ -22,7 +22,7 @@ export function responderEmVozAlta(quais) {
     const x = fila[i] && achar(fila[i]);
     if (fila[i] && !x) { fila.splice(i, 1); return desenhar(nova); }       // apagada em outro aparelho enquanto se treinava
     if (!x) return fim();
-    const { p } = x, achaLivro = livroDasBases(D.livros());
+    const { p } = x, achaLivro = livroDasBases(D.leituras());
     tema.textContent = x.tema.nome;
     const rever = h('button', { type: 'button', class: 'vz-rever', 'aria-pressed': String(p.rever), 'data-foco': 'rever', onclick: async () => { marcadas[p.rever ? 'delete' : 'add'](p.id); if (await mudar(x.tema.id, t => Q.mudarPergunta(t, p.id, { rever: !p.rever }))) desenhar(); } }, icone('rever', 20), 'Quero rever');
     trocarFilhos(corpo, h('h2', { tabindex: '-1' }, p.texto),

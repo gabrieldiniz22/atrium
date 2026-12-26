@@ -74,9 +74,9 @@
 .at-mao button:hover { border-color: var(--dourado); }
 .at-mao button.so-icone { background: none; border-color: transparent; }
 .at-mao button.principal { background: var(--dourado); border-color: var(--dourado); color: #1a1433; }
-.at-status { display: grid; grid-template-columns: repeat(3, 1fr); }
-.at-status button { border-radius: 0; margin-left: -1px; padding-inline: 6px; }
-.at-status button[aria-pressed=true] { background: var(--marfim); color: #131b3a; border-color: var(--marfim); }
+.at-status { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 25px; background: rgb(245 236 214 / .10); }
+.at-mao .at-status button { min-height: 44px; padding-inline: 6px; border: 0; border-radius: 22px; background: none; }
+.at-mao .at-status button[aria-pressed=true] { background: var(--marfim); color: #131b3a; }
 .at-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .at-vizinhos { display: flex; margin: -6px -10px 0 0; }
 .at-na-agua .at-letreiro, .at-na-agua .at-ensina { display: none; }

@@ -21,6 +21,7 @@ const numero = v => {
   return Number.isFinite(n) ? n : null;
 };
 const positivo = v => { const n = numero(v); return n > 0 ? n : null; };
+const meias = v => { const n = Math.round((numero(v) || 0) * 2) / 2; return n > 0 && n <= 5 ? n : 0; };
 
 export function novoLivro(d = {}) {
   const agora = Date.now();
@@ -51,6 +52,10 @@ export function novoLivro(d = {}) {
       posicao: Number(d.local.posicao) || 0,
     } : null,
     notas: texto(d.notas),
+    avaliacao: meias(d.avaliacao),                                             // de meia a cinco estrelas; 0 é sem nota
+    lidoEm: /^\d{4}-\d{2}-\d{2}$/.test(d.lidoEm || '') ? d.lidoEm : '',
+    // lido, mas não está na estante: emprestado, digital, dado a alguém. Não ocupa lugar na sala nem no plano de arrumação
+    fora: !!d.fora,
     // verdadeiro enquanto a busca do ISBN não trouxe resposta (sem internet ou livro desconhecido)
     buscar: !!d.buscar,
     criadoEm: numero(d.criadoEm) || agora,
@@ -121,6 +126,40 @@ export function autorParaOrdenar(nome) {
   while (resto.length > 1 && PARTICULAS.has(resto[0])) resto = resto.slice(1);
   return sobrenome + ', ' + resto.join(' ');
 }
+
+/* ---------- o mesmo livro escrito de dois jeitos ---------- */
+
+const chaveTitulo = s => semAcento(s).replace(/[^a-z0-9]+/g, ' ').trim();
+const sobrenome = nome => autorParaOrdenar(nome).split(',')[0];
+
+/** O primeiro de `todos` com o mesmo título e autor compatível, ou null. */
+export function mesmoLivro(dados, todos) {
+  const titulos = l => [chaveTitulo(l.titulo), chaveTitulo(l.titulo + ' ' + (l.subtitulo || ''))].filter(Boolean);
+  const meus = new Set(titulos(dados)), autores = new Set((dados.autores || []).map(sobrenome));
+  if (!meus.size) return null;
+  return todos.find(l => l.titulo && titulos(l).some(t => meus.has(t))
+    && (!l.autores.length || !autores.size || l.autores.some(a => autores.has(sobrenome(a))))) || null;
+}
+
+/**
+ * Encontra o livro de uma base de resposta: o que a pessoa ligou ou, sem isso, o de mesmo título e autor.
+ * "As virtudes fundamentais, Prefácio e Parte I" também acha "As virtudes fundamentais". Sem autor, não adivinha.
+ */
+export function livroDasBases(todos) {
+  const porId = new Map(todos.map(l => [l.id, l])), porTitulo = new Map();
+  for (const l of todos) for (const t of new Set([l.titulo, l.titulo + ' ' + (l.subtitulo || ''), l.titulo.split(CORTE)[0]].map(chaveTitulo))) if (t) porTitulo.set(t, [...(porTitulo.get(t) || []), l]);
+  return b => {
+    if (b.livroId) return porId.get(b.livroId) || null;
+    if (!b.autor) return null;
+    const autor = sobrenome(b.autor);
+    for (const t of [b.titulo, b.titulo.split(CORTE)[0]]) {
+      const l = porTitulo.get(chaveTitulo(t))?.find(x => x.autores.some(a => sobrenome(a) === autor));
+      if (l) return l;
+    }
+    return null;
+  };
+}
+const CORTE = /[,:(]| - /;      // onde costuma acabar o título e começar o subtítulo, a edição ou a parte
 
 /* ---------- a mesma coisa mudada em dois aparelhos ---------- */
 

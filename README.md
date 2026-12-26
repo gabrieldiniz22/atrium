@@ -39,6 +39,7 @@ Há também três percursos no navegador, `testes/tela/trilhas.cjs`, `testes/tel
 | `js/ordenar.js`, `js/epocas.js`, `js/arrumar.js` | Ordem e plano de arrumação |
 | `js/trilhas.js`, `js/vitrine.js`, `js/telas/trilhas.js`, `js/telas/passo.js`, `js/telas/tabua.js` | Trilhas de leitura |
 | `js/questoes.js`, `js/telas/aprendizados.js`, `js/telas/pergunta.js`, `js/telas/voz.js` | Aprendizados: perguntas, respostas e a conversa com as notas do Obsidian |
+| `js/skoob.js`, `js/telas/skoob.js` | Trazer do Skoob os livros lidos, as notas e as resenhas |
 | `js/atrio/`, `js/telas/atrio.js`, `js/luz.js` | A sala, o livro na mão, os mosaicos, as capas e os papéis desenhados |
 | `js/sincronizar.js`, `js/copia.js`, `js/arquivos.js`, `js/qr.js` | Planilha, cópia de segurança, arquivos e código para ligar outro aparelho |
 | `servidor/Codigo.gs` | O lado da planilha, em Google Apps Script |

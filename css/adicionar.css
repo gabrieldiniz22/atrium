@@ -166,3 +166,12 @@
 .co-conta { color: var(--tinta-2); font-size: 14px; }
 .co-acoes { --fim: calc(20px + env(safe-area-inset-bottom)); position: sticky; bottom: calc(var(--fim) * -1); margin: 0 calc(var(--margem) * -1) calc(var(--fim) * -1); padding: 12px var(--margem) calc(12px + env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linha); justify-content: end; }
 .co-acoes button { min-width: 120px; }
+
+/* ---------- Skoob ---------- */
+.sk-passos { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
+.sk-passos li::marker { font: 400 22px/1 var(--fonte); color: var(--fita); }
+.sk-parte { display: grid; gap: 6px; }
+.sk-parte .fi-mais { border: 0; }
+.sk-lista { list-style: none; margin: 0; padding: 0; }
+.sk-lista li { border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; }
+.sk-lista li:not(:has(label)) { padding: 8px 0; }

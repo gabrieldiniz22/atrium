@@ -94,3 +94,26 @@ export function seletorDeFormato({ livro, guardar }) {
   pintar();
   return { pintar, el: h('div', { class: 'fi-formatos', role: 'group', 'aria-label': 'Formatos comuns, largura por altura' }, botoes) };
 }
+
+/* ---------- a nota ---------- */
+
+export const dizerNota = n => `${String(n).replace('.', ',')} de 5`;
+/** A nota em estrelas, só para ver. Sem nota, nada. */
+export const estrelas = n => (n > 0 ? h('span', { class: 'estrelas', role: 'img', 'aria-label': `Nota ${dizerNota(n)}`, style: { '--n': n } }) : null);
+/** Escolhe a nota: um toque, um arrasto ou as setas do teclado, de meia em meia estrela. `gravar(n)` recebe 0 para tirar. Devolve {el, pintar}. */
+export function campoDeNota({ ler, gravar }) {
+  const texto = h('span', { class: 'numero' }), faixa = h('input', { type: 'range', min: 0, max: 5, step: .5, 'aria-label': 'Sua nota' }), vista = h('span', { class: 'estrelas', 'aria-hidden': 'true' });
+  const tirar = h('button', { type: 'button', class: 'simples', onclick: () => { gravar(0); faixa.focus(); } }, 'Tirar a nota');
+  const mostrar = n => { vista.style.setProperty('--n', n); texto.textContent = n ? String(n).replace('.', ',') : ''; faixa.setAttribute('aria-valuetext', n ? dizerNota(n) : 'Sem nota'); tirar.hidden = !n; };
+  const pintar = () => { faixa.value = ler(); mostrar(ler()); };
+  // o controle do navegador conta a partir do meio do pino; aqui vale a estrela em que o dedo está
+  const doDedo = e => { const r = vista.getBoundingClientRect(), n = Math.max(.5, Math.min(5, Math.ceil((e.clientX - r.left) / r.width * 10) / 2)); faixa.value = n; mostrar(n); return n; };
+  let arrasta = false;
+  faixa.addEventListener('pointerdown', e => { e.preventDefault(); faixa.focus({ preventScroll: true }); arrasta = true; faixa.setPointerCapture(e.pointerId); doDedo(e); });
+  faixa.addEventListener('pointermove', e => { if (arrasta) doDedo(e); });
+  faixa.addEventListener('pointerup', e => { if (arrasta) { arrasta = false; gravar(doDedo(e)); } });
+  faixa.addEventListener('pointercancel', () => { arrasta = false; pintar(); });
+  faixa.addEventListener('input', () => { mostrar(Number(faixa.value)); }); faixa.addEventListener('change', () => { if (!arrasta) gravar(Number(faixa.value)); });
+  pintar();
+  return { el: h('div', { class: 'nota' }, h('span', { class: 'nota-faixa' }, vista, faixa), texto, tirar), pintar };
+}

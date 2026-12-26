@@ -228,7 +228,7 @@ const TEMAS = {
   lista: 'temas', campo: 'tema', titulo: 'Temas', um: 'tema', o: 'o', sem: 'sem tema', limpar: { tema: '' },
   explicacao: 'A ordem daqui é a ordem na estante. Toque em um tema para mudar o nome ou apagar.', vazio: 'Nenhum tema ainda.', novo: 'Novo tema',
 };
-const usam = (t, nome) => D.livros().filter(l => l[t.campo] === nome);
+const usam = (t, nome) => D.leituras().filter(l => l[t.campo] === nome);
 
 function parteLista(t) {
   const lista = h('ul', { class: 'aj-lista' }), fora = h('div', { class: 'aj-fora' });
@@ -368,13 +368,13 @@ function parteCopia() {
         c.repetidos && `${c.repetidos} com ISBN ou título repetido ${c.repetidos === 1 ? 'ficou' : 'ficaram'} de fora`].filter(Boolean).join(', ') + '.');
     } catch (e) { dizer(e.message, true); }
   } });
-  const comTrilhas = botao('Salvar trilhas (CSV)', () => baixar(`trilhas-${dia()}.csv`, exportarTrilhasCSV(D.trilhas(), D.livros()), 'text/csv'));
+  const comTrilhas = botao('Salvar trilhas (CSV)', () => baixar(`trilhas-${dia()}.csv`, exportarTrilhasCSV(D.trilhas(), D.leituras()), 'text/csv'));
   const mostrar = () => { comTrilhas.hidden = !D.trilhas().length; };
   mostrar();
   return { aoMudar: mostrar, el: secao('Cópia de segurança', 'A cópia completa traz tudo de volta em qualquer aparelho. A planilha é para ler no Excel.',
     h('div', { class: 'acoes' },
       botao('Salvar cópia completa', () => baixar(`estante-${dia()}.json`, exportarJSON(), 'application/json')),
-      botao('Salvar planilha (CSV)', () => baixar(`estante-${dia()}.csv`, exportarCSV(D.livros()), 'text/csv')),
+      botao('Salvar planilha (CSV)', () => baixar(`estante-${dia()}.csv`, exportarCSV(D.leituras()), 'text/csv')),
       comTrilhas,
       botao('Trazer uma cópia', () => arquivo.click())),
     arquivo, resultado) };
@@ -387,7 +387,7 @@ function parteInstalar() {
   const el = secao('Tela inicial', 'Instalado, o Atrium abre como aplicativo e funciona sem internet.', noIPhone, corpo);
   const desenhar = () => {
     el.hidden = instalado();
-    const noSafari = ehIPhone() && !instalado(), tem = D.livros().length;
+    const noSafari = ehIPhone() && !instalado(), tem = D.registros().length;
     noIPhone.hidden = !(noSafari && tem);
     noIPhone.replaceChildren(h('p', {}, S.conexao()
       ? 'No iPhone, o app da tela inicial guarda os dados separado do Safari e abre vazio. Depois de instalar, abra por lá e use Conectar, com o link deste aparelho.'

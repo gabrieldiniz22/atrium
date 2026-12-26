@@ -284,7 +284,7 @@ async function acertarBiblioteca(vinda) {
     await D.mesclar({ biblioteca: dela });
     return D.biblioteca().alteradoEm > dela.alteradoEm ? D.biblioteca() : null;
   }
-  const juntas = unirBibliotecas(dela, minha, D.livros());
+  const juntas = unirBibliotecas(dela, minha, D.leituras());
   if (JSON.stringify(juntas) === JSON.stringify(dela) && dela.alteradoEm > minha.alteradoEm) { await D.mesclar({ biblioteca: dela }); return null; }
   await D.mesclar({ biblioteca: { ...juntas, alteradoEm: maisNova } });
   return D.biblioteca();

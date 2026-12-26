@@ -1,6 +1,6 @@
 // Procura os dados de um livro nas bases públicas e junta o que achou ao que já está guardado.
-import { normalizarISBN, semAcento, autorParaOrdenar } from './modelo.js';
-import { livro as livroGuardado, livros, trilhas, salvarLivro, salvarVarios, preferencia, salvarPreferencia } from './dados.js';
+import { normalizarISBN, semAcento, mesmoLivro, livroDasBases } from './modelo.js';
+import { livro as livroGuardado, leituras, trilhas, salvarLivro, salvarVarios, preferencia, salvarPreferencia } from './dados.js';
 import { corDaImagem } from './cor.js';
 
 const TEMPO = 8000;
@@ -380,36 +380,7 @@ export function soVazios(livro, dados) {
   return saida;
 }
 
-const chaveTitulo = s => semAcento(s).replace(/[^a-z0-9]+/g, ' ').trim();
-const sobrenome = nome => autorParaOrdenar(nome).split(',')[0];
-
-/** O primeiro de `todos` com o mesmo título e autor compatível, ou null. */
-export function mesmoLivro(dados, todos) {
-  const titulos = l => [chaveTitulo(l.titulo), chaveTitulo(l.titulo + ' ' + (l.subtitulo || ''))].filter(Boolean);
-  const meus = new Set(titulos(dados)), autores = new Set((dados.autores || []).map(sobrenome));
-  if (!meus.size) return null;
-  return todos.find(l => l.titulo && titulos(l).some(t => meus.has(t))
-    && (!l.autores.length || !autores.size || l.autores.some(a => autores.has(sobrenome(a))))) || null;
-}
-
-/**
- * Encontra o livro de uma base de resposta: o que a pessoa ligou ou, sem isso, o de mesmo título e autor.
- * "As virtudes fundamentais, Prefácio e Parte I" também acha "As virtudes fundamentais". Sem autor, não adivinha.
- */
-export function livroDasBases(todos) {
-  const porId = new Map(todos.map(l => [l.id, l])), porTitulo = new Map();
-  for (const l of todos) for (const t of new Set([l.titulo, l.titulo + ' ' + (l.subtitulo || '')].map(chaveTitulo))) if (t) porTitulo.set(t, [...(porTitulo.get(t) || []), l]);
-  return b => {
-    if (b.livroId) return porId.get(b.livroId) || null;
-    if (!b.autor) return null;
-    const autor = sobrenome(b.autor);
-    for (const t of [b.titulo, b.titulo.split(/[,:(]/)[0]]) {
-      const l = porTitulo.get(chaveTitulo(t))?.find(x => x.autores.some(a => sobrenome(a) === autor));
-      if (l) return l;
-    }
-    return null;
-  };
-}
+export { mesmoLivro, livroDasBases };
 /** As perguntas que um livro ajuda a responder: [{tema, pergunta}]. */
 export function perguntasDoLivro(livroId, temas, achar) {
   return temas.flatMap(tema => tema.perguntas.filter(p => p.bases.some(b => achar(b)?.id === livroId)).map(pergunta => ({ tema, pergunta })));
@@ -454,9 +425,9 @@ export async function completarLivro(id, { fetch, temas = [], lerCor = corDaImag
     const l = livroGuardado(id);
     if (!l) return { estado: 'sumiu', livro: null };
     const intocado = !(l.titulo || l.autores.length || l.tema || l.status || l.uso || emTrilha(id) || l.notas || l.local || l.cor);
-    const par = juntar && intocado && mesmoLivro(dados, livros().filter(x => x.id !== id && !x.isbn));
+    const par = juntar && intocado && mesmoLivro(dados, leituras().filter(x => x.id !== id && (!x.isbn || x.fora)));
     if (par) {
-      const [livro] = await salvarVarios([{ id: par.id, ...soVazios(par, dados), buscar: false }, { id, apagado: true }], { automatico: true });
+      const [livro] = await salvarVarios([{ id: par.id, ...soVazios(par, dados), ...(par.fora ? { fora: false, isbn: l.isbn } : null), buscar: false }, { id, apagado: true }], { automatico: true });
       return { estado: 'juntado', livro, antes: par };
     }
     return { estado: 'pronto', livro: await salvarLivro({ id, ...soVazios(l, dados), buscar: false }, { automatico: true }) };

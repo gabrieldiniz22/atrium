@@ -134,7 +134,7 @@ export async function porNasTrilhas(novos, salvos, repetidos) {
   if (mudam.length) await salvarVarios(mudam);
   const entraram = mudam.map(t => ({ id: t.id, nova: !antes.has(t.id), passos: t.passos.filter(p => !antes.get(t.id)?.has(p.id)).map(p => p.id) }));
   return {
-    passos: entraram.reduce((n, t) => n + t.passos.length, 0),
+    passos: entraram.reduce((n, t) => n + t.passos.length, 0), nomes: mudam.map(t => t.nome),
     desfazer: async () => {
       for (const t of entraram) t.nova ? await apagarLivro(t.id) : await mudarTrilha(t.id, x => t.passos.reduce(tirarPasso, x));
     },
@@ -426,8 +426,8 @@ function abrirLista() {
       mudou();
       guardou = true;
       folha.fechar();
-      const disse = [salvos.length && plural(salvos.length, 'livro cadastrado', 'livros cadastrados'), nas.passos && plural(nas.passos, 'passo novo em trilha', 'passos novos em trilhas')].filter(Boolean).join(', ');
-      aviso(disse ? disse + '.' : 'Estes livros já estavam na trilha.', { tempo: 12000, acao: disse ? { texto: 'Desfazer', fn: () => emFila(async () => {
+      const disse = [salvos.length && plural(salvos.length, 'livro cadastrado.', 'livros cadastrados.'), nas.passos && `${nas.passos} ${nas.passos === 1 ? 'entrou' : 'entraram'} ${nas.nomes.length === 1 ? 'na trilha ' + nas.nomes[0] : 'em trilhas'}.`].filter(Boolean).join(' ');
+      aviso(disse ? disse : 'Estes livros já estavam na trilha.', { tempo: 12000, acao: disse ? { texto: 'Desfazer', fn: () => emFila(async () => {
         await nas.desfazer();
         if (salvos.length) await salvarVarios(salvos.map(l => ({ id: l.id, apagado: true })));
       }) } : undefined });

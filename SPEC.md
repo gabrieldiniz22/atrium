@@ -64,7 +64,7 @@ Passo: `{id, livroId, titulo, autor, enunciado, pedido, parte, para, trecho, est
 
 ## A pilha
 
-Livro à espera fica de pé, o próximo encosta no vizinho, livro que passou deita na pilha, e o que está em leitura fica por cima com a fita. Tudo nas medidas e cores reais. É o único elemento lúdico, e basta: a graça vem dos livros da pessoa. O que sustenta cada escolha está em `docs/trilha.md`.
+Livro à espera fica de pé, o próximo encosta no vizinho, livro que passou deita na pilha, e o que está em leitura fica por cima com a fita. Tudo nas medidas e cores reais. Em um passo em aberto, a pessoa pode pedir uma pista ("Azul, fino, em Sala, prateleira 2") e procurar na estante de verdade um livro esquecido. A graça vem dos livros da pessoa, e nada mais. O que sustenta cada escolha está em `docs/trilha.md`.
 
 ## Contratos entre os módulos
 
@@ -125,7 +125,7 @@ Sincronização:
 18. Só o nome da trilha é obrigatório. Qualquer passo pode começar, em qualquer ordem, sem aviso. Tirar, trocar, parar, terminar e apagar podem ser desfeitos.
 19. Na cena, cada passo aparece exatamente uma vez, nenhum livro muda de tamanho quando um passo avança, nenhum de pé passa da borda ou cobre outro, e a pilha soma as espessuras.
 20. Nas telas de trilha não aparece porcentagem, total de livros lidos ou páginas, contagem de dias, prazo nem elogio.
-21. A situação de cada passo está escrita em texto, e toda mudança de ordem se faz por botão.
+21. A situação de cada passo está escrita em texto (à espera, só para quem usa leitor de tela), e toda mudança de ordem se faz por botão.
 22. Lista colada com coluna trilha vira passos na ordem da coluna de ordem, inclusive com livros que já estavam na estante. Repetir a mesma lista não duplica passo.
 23. Cópia em JSON leva e traz as trilhas. Livro da cópia que não entra por ISBN repetido tem seus passos ligados ao livro daqui. Cópia antiga, com a trilha no livro, vira trilha com passos.
 24. Trilha nunca conta como livro: não aparece na estante, na busca, na contagem, no plano nem no CSV de livros.

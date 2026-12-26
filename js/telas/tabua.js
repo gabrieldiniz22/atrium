@@ -56,7 +56,7 @@ export function criarCena({ teto = 9.6, piso = 5.5, uma = false, recuo = 0, mini
       tabuas[i].desenhar(t, passos, livroDe, { nome: i ? '' : nome, soltar, minimo: i ? 0 : minimo });
     });
     while (tabuas.length > quais.length) tabuas.pop().remove();
-    el.setAttribute('aria-label', descreverCena(passos, livroDe));
+    el.setAttribute('aria-label', [nome && nome + '.', descreverCena(passos, livroDe)].filter(Boolean).join(' '));
   };
   return el;
 }

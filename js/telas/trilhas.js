@@ -1,5 +1,5 @@
 // Trilhas: todas, uma, e olhar para trás.
-import { h, icone, aviso } from '../ui.js';
+import { h, icone, aviso, curto, semInterromper, trocarFilhos } from '../ui.js';
 import { novoLivro, medidasDe } from '../modelo.js';
 import { livros, trilha as lerTrilha, trilhas, biblioteca, salvarVarios, aoMudar } from '../dados.js';
 import * as T from '../trilhas.js';
@@ -8,7 +8,7 @@ import { ondeEncontrar } from '../arrumar.js';
 import { mesmoLivro } from '../busca.js';
 import { preencherLombada } from './estante.js';
 import { criarCena, noComputador } from './tabua.js';
-import { endereco, encerrar, folhaAberto, folhaDeFora, folhaEditar, folhaEscolher, folhaJuntar, folhaNova, folhaParar, folhaPasso, livroDe, mudar, nomeDe, paraJuntar, PARA, passar, porExtenso, trocar } from './passo.js';
+import { endereco, encerrar, folhaAberto, folhaDeFora, folhaEditar, folhaEscolher, folhaJuntar, folhaNova, folhaParar, folhaPasso, folhaPista, livroDe, mudar, nomeDe, paraJuntar, PARA, passar, porExtenso, trocar } from './passo.js';
 
 const botao = (texto, fn, props = {}) => h('button', { type: 'button', onclick: fn, ...props }, texto);
 const principal = { class: 'principal', 'data-foco': 'principal' };
@@ -17,29 +17,35 @@ const autorDe = p => livroDe(p)?.autores.join(', ') || p.autor;
 export function montar(el) {
   const q = new URLSearchParams(location.hash.split('?')[1] || ''), id = q.get('t');
   if (!id) return telaTodas(el);
-  if (!lerTrilha(id)) return telaPerdida(el);
+  if (!lerTrilha(id)) {
+    telaPerdida(el);
+    // desfizeram o apagamento em outra aba ou aparelho
+    const parar = aoMudar(() => { if (lerTrilha(id)) { parar(); dispatchEvent(new HashChangeEvent('hashchange')); } });
+    return parar;
+  }
   return q.get('ver') === 'fim' ? telaFim(el, id) : telaTrilha(el, id);
 }
 
 /** Chama `fn` quando os dados ou a largura mudam. Devolve a função que para. */
-function acompanhar(el, fn) {
+function acompanhar(el, redesenhar) {
+  const fn = semInterromper(() => el.isConnected && redesenhar());
   let largura = el.clientWidth;
   const parar = aoMudar(fn), observador = new ResizeObserver(() => { if (el.clientWidth !== largura) { largura = el.clientWidth; fn(); } });
   observador.observe(el);
   if (document.fonts && !document.fonts.check('650 14px Archivo')) document.fonts.load('650 14px Archivo').then(() => el.isConnected && fn());
   return () => { parar(); observador.disconnect(); };
 }
-/** Redesenha um pedaço sem perder o foco de quem usa o teclado. */
-function trocarFilhos(el, ...filhos) {
-  const chave = el.contains(document.activeElement) && document.activeElement.dataset.foco;
-  el.replaceChildren(...filhos.flat(Infinity).filter(Boolean));
-  if (chave) (el.querySelector(`[data-foco="${CSS.escape(chave)}"]:not(:disabled)`) || el.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
-}
-
 function telaPerdida(el) {
   el.append(h('header', {}, h('h1', {}, 'Trilhas')), h('p', {}, 'Esta trilha não está mais aqui. Ela pode ter sido apagada em outro aparelho.'),
     h('div', { class: 'acoes secao' }, h('a', { class: 'botao', href: '#trilhas' }, 'Ver todas as trilhas')));
 }
+
+/** Trilha apagada enquanto a tela dela está aberta: diz isso e, se o apagamento for desfeito, monta de novo. */
+const vigia = el => { let foi = false; return t => {
+  if (t && foi) { dispatchEvent(new HashChangeEvent('hashchange')); return true; }
+  if (!t && !foi) { foi = true; el.replaceChildren(); telaPerdida(el); }
+  return !t;
+}; };
 
 /* ---------- todas ---------- */
 
@@ -53,7 +59,7 @@ function telaTodas(el) {
     if (!cenas.has(t.id)) cenas.set(t.id, criarCena({ teto: 6.4, piso: 3.5, uma: true, recuo: 20, minimo: 70 }));
     const linha = t.encerradaEm ? `Encerrada em ${porExtenso(t.encerradaEm, true)}` : !t.passos.length ? 'Sem livros ainda'
       : a.passo ? (a.passo.estado ? 'Em leitura: ' : 'O próximo: ') + nomeDe(a.passo) : 'Todos os passos estão na pilha';
-    return { t, trecho, el: h('a', { href: endereco(t.id), 'data-foco': t.id }, cenas.get(t.id), t.pergunta && h('p', {}, t.pergunta), h('small', {}, linha)) };
+    return { t, trecho, el: h('a', { href: endereco(t.id), 'data-foco': t.id }, cenas.get(t.id), h('h3', {}, t.nome), t.pergunta && h('p', {}, t.pergunta), h('small', {}, linha)) };
   }
   function desenhar() {
     const todas = trilhas(), porMexida = (a, b) => b.alteradoEm - a.alteradoEm, lendo = t => t.passos.some(p => p.estado === 'lendo');
@@ -63,7 +69,7 @@ function telaTodas(el) {
     const encerradas = todas.filter(t => t.encerradaEm).sort(porMexida).map(cartao);
     trocarFilhos(corpo, abertas.length && h('div', { class: 'tr-todas' }, abertas.map(c => c.el)),
       encerradas.length && h('section', { class: 'secao' }, h('h2', {}, 'Encerradas'), h('div', { class: 'tr-todas' }, encerradas.map(c => c.el))));
-    for (const c of [...abertas, ...encerradas]) cenas.get(c.t.id).desenhar(c.trecho.passos, livroDe, { nome: c.t.nome });
+    for (const c of [...abertas, ...encerradas]) cenas.get(c.t.id).desenhar(c.trecho.passos, livroDe);
     return null;
   }
   function desenharVazia() {
@@ -87,6 +93,7 @@ function telaTodas(el) {
 /* ---------- uma ---------- */
 
 function telaTrilha(el, id) {
+  const sumiu = vigia(el);
   let t = lerTrilha(id), trechoId = null, frase = null, ordenando = false, soltar = '';
   const titulo = h('h1', { tabindex: '-1' }), pergunta = h('p', { class: 'tr-pergunta' });
   const cena = criarCena({ teto: () => (noComputador() ? 13 : 9.6), minimo: 120 });
@@ -103,17 +110,24 @@ function telaTrilha(el, id) {
   };
 
   /* o painel: o que está em leitura, ou o próximo */
-  const comecar = p => { soltar = p.id; passar(id, p, 'lendo'); };
+  let comecou = 0;
+  const comecar = p => { soltar = p.id; comecou = performance.now(); passar(id, p, 'lendo'); };
   async function terminei(p, dia) {
-    if (await passar(id, p, 'lido', { texto: `${nomeDe(p)} foi para a pilha.`, dia })) pedirFrase(p, 'nota');
+    // "Terminei" nasce no lugar de "Começar a ler": o segundo toque de um toque duplo não conta
+    if (performance.now() - comecou < 500) return;
+    if (await passar(id, p, 'lido', { texto: `${curto(nomeDe(p))} foi para a pilha.`, dia })) pedirFrase(p, 'nota');
   }
   /** Um campo que fica até a pessoa sair da tela. Não abre janela, não pede confirmação e não segura o passo seguinte. */
   function pedirFrase(p, nome) {
-    const c = h('textarea', { rows: 2, maxlength: nome === 'nota' ? 600 : 80, class: 'tr-curto' }), rotulo = nome === 'nota' ? `Uma frase para guardar sobre ${nomeDe(p)}, se quiser` : `Até onde você foi em ${nomeDe(p)}, se quiser`;
+    const c = h('textarea', { rows: 2, maxlength: nome === 'nota' ? 600 : 80, class: 'tr-curto' }), rotulo = nome === 'nota' ? `Uma frase para guardar sobre ${curto(nomeDe(p), 60)}, se quiser` : `Até onde você foi em ${curto(nomeDe(p), 60)}, se quiser`;
+    frase?.salvar();
     c.value = p[nome];
-    const salvar = () => mudar(id, x => (x.passos.find(y => y.id === p.id)?.[nome] === c.value.trim() ? null : T.mudarPasso(x, p.id, { [nome]: c.value })));
+    // só grava o que foi escrito aqui: a frase pode ter sido corrigida na folha do passo ou em outro aparelho
+    let mexeu = false, relogio = null;
+    const salvar = () => { clearTimeout(relogio); if (!mexeu) return; mexeu = false; mudar(id, x => T.mudarPasso(x, p.id, { [nome]: c.value })); };
+    c.addEventListener('input', () => { mexeu = true; clearTimeout(relogio); relogio = setTimeout(salvar, 700); });
     c.addEventListener('change', salvar);
-    frase = { id: p.id, salvar: () => c.value.trim() !== p[nome] && salvar() };
+    frase = { salvar, atualizar: () => { const agora = t.passos.find(y => y.id === p.id); if (!agora) { guardada.replaceChildren(); frase = null; } else if (!mexeu && document.activeElement !== c) c.value = agora[nome]; } };
     const idC = 'tr-frase'; c.id = idC;
     guardada.replaceChildren(h('div', { class: 'campo' }, h('label', { for: idC }, rotulo), c));
   }
@@ -123,32 +137,39 @@ function telaTrilha(el, id) {
     const cima = h('small', { class: 'numero' }, `Passo ${n} de ${trecho.passos.length}, ${lendo ? 'em leitura' : 'o próximo'}`), nome = h('h2', {}, nomeDe(p));
     const detalhe = [autorDe(p), p.parte].filter(Boolean).join(', '), miolo = [], bs = [];
     const praLer = props => botao('Começar a ler', () => comecar(p), props), trocarBotao = () => botao('Trocar', () => trocar(id, p), { 'data-foco': 'trocar' });
-    if (lendo) bs.push(botao('Terminei', () => terminei(p), principal), botao('Parar aqui', () => folhaParar(id, p, estado => { if (estado === 'parte') pedirFrase(p, 'parte'); }), { 'data-foco': 'parar' }));
+    const meu = !l && p.titulo ? mesmoLivro({ titulo: p.titulo, autores: p.autor ? [p.autor] : [] }, livros()) : null;
+    const usarODaEstante = props => botao('Usar o da estante', () => mudar(id, x => ({ trilha: T.mudarPasso(x, p.id, { ...T.passoDoLivro(meu), ...(lendo ? { antes: meu.status } : {}) }), livro: lendo ? { id: meu.id, status: 'lendo' } : null })), props);
+    if (meu) miolo.push(h('p', {}, 'Este livro já está na sua estante.'));
+    if (lendo) bs.push(botao('Terminei', () => terminei(p), principal), botao('Parar aqui', () => folhaParar(id, p, estado => { if (estado === 'parte') pedirFrase(p, 'parte'); }), { 'data-foco': 'parar' }), meu && usarODaEstante({ 'data-foco': 'usar' }));
     else if (l) {
       const onde = ondeEncontrar(l, livros(), biblioteca().moveis);
       if (onde) miolo.push(h('p', {}, `Onde está: ${onde}.`));
       if (l.status === 'lido' && !p.parte) { miolo.push(h('p', {}, 'Você já marcou este livro como lido.')); bs.push(botao('Contar como lido', () => terminei(p, ''), principal), praLer()); }
       else bs.push(praLer(principal), trocarBotao());
     } else if (p.titulo) {
-      const meu = mesmoLivro({ titulo: p.titulo, autores: p.autor ? [p.autor] : [] }, livros());
-      miolo.push(h('p', {}, meu ? 'Este livro já está na sua estante.' : p.livroId ? 'Este livro saiu da estante.' : 'Você ainda não tem este livro na estante.'));
-      if (meu) bs.push(botao('Usar o da estante', () => mudar(id, x => T.mudarPasso(x, p.id, T.passoDoLivro(meu))), principal), praLer());
+      if (!meu) miolo.push(h('p', {}, p.livroId ? 'Este livro saiu da estante.' : 'Você ainda não tem este livro na estante.'));
+      if (meu) bs.push(usarODaEstante(principal), praLer());
       else bs.push(praLer(principal), trocarBotao());
-    } else bs.push(botao('Escolher o livro', () => trocar(id, p), principal), botao('Deixar este passo', () => passar(id, p, 'deixado', { texto: 'O passo foi para a pilha.' }), { 'data-foco': 'trocar' }));
-    return h('section', { class: 'tr-bloco' }, cima, nome, detalhe && h('p', {}, detalhe), miolo, p.para && h('small', {}, `${T.NOME_PARA[p.para]}: ${PARA[p.para][0].toLowerCase()}${PARA[p.para].slice(1)}`), h('div', { class: 'acoes' }, bs));
+    } else bs.push(botao('Escolher o livro', () => trocar(id, p), principal), !p.enunciado && botao('Me dê uma pista', () => folhaPista(id, p), { 'data-foco': 'pista' }), botao('Deixar este passo', () => passar(id, p, 'deixado', { texto: 'O passo foi para a pilha.' }), { 'data-foco': 'trocar' }));
+    return h('section', { class: 'tr-bloco' }, cima, nome, detalhe && h('p', {}, detalhe), miolo, p.para && h('small', {}, `${T.NOME_PARA[p.para]}: ${PARA[p.para][0].toLowerCase()}${PARA[p.para].slice(1)}`), h('div', { class: 'acoes' }, bs.filter(Boolean)));
   }
 
   function desenharPainel(trecho) {
     const olhar = props => h('a', { class: 'botao' + (props ? ' principal' : ''), href: endereco(id, true), 'data-foco': 'olhar' }, 'Olhar para trás');
-    const recado = (texto, ...bs) => trocarFilhos(painel, h('section', { class: 'tr-bloco' }, h('p', { class: 'tr-recado' }, texto), h('div', { class: 'acoes' }, bs)));
+    const recado = (texto, ...bs) => trocarFilhos(painel, h('section', { class: 'tr-bloco' }, h('p', { class: 'tr-recado' }, texto), h('div', { class: 'acoes' }, bs.filter(Boolean))));
     if (t.encerradaEm) return recado(`Encerrada em ${porExtenso(t.encerradaEm, true)}.`, t.passos.some(T.fechado) && olhar(true), botao('Reabrir a trilha', () => encerrar(id, false), { 'data-foco': 'reabrir' }));
     if (!t.passos.length) return trocarFilhos(painel, desenharComeco());
     const lendo = trecho.passos.filter(p => p.estado === 'lendo'), proximo = trecho.passos.find(p => !p.estado);
-    if (lendo.length || proximo) return trocarFilhos(painel, (lendo.length ? lendo : [proximo]).map(p => bloco(p, trecho)));
-    const seguinte = T.agora(t).trecho, i = T.trechosDe(t).findIndex(x => x.id === trecho.id);
-    if (seguinte) return recado(`Você terminou o trecho ${T.nomeDoTrecho(trecho, i)}.`, botao('Ver o trecho seguinte', () => { trechoId = seguinte.id; guardada.replaceChildren(); frase?.salvar(); frase = null; desenhar(); }, principal));
+    // o que está em leitura em outro trecho não some: uma linha leva até ele
+    const longe = T.trechosDe(t).flatMap((x, k) => (x.id === trecho.id ? [] : x.passos.filter(p => p.estado === 'lendo').map(p => h('p', { class: 'tr-tambem' }, 'Também em leitura: ',
+      botao(nomeDe(p), () => irPara(x.id), { class: 'simples', 'data-foco': 'l' + p.id }), ` em ${T.nomeDoTrecho(x, k)}`))));
+    if (lendo.length || proximo) return trocarFilhos(painel, (lendo.length ? lendo : [proximo]).map(p => bloco(p, trecho)), longe);
+    const ts = T.trechosDe(t), seguinte = T.agora(t).trecho, nomear = x => T.nomeDoTrecho(x, ts.findIndex(y => y.id === x.id));
+    if (seguinte) return recado(ts.length > 1 ? `${nomear(trecho)}: todos os passos estão na pilha.` : 'Todos os passos estão na pilha.', botao(`Ver ${nomear(seguinte)}`, () => irPara(seguinte.id), principal));
     return recado('Todos os passos estão na pilha.', olhar(true), botao('Pôr livros da estante', () => folhaEscolher(id), { 'data-foco': 'por' }));
   }
+
+  function irPara(outro) { frase?.salvar(); frase = null; guardada.replaceChildren(); trechoId = outro; desenhar(); }
 
   function desenharComeco() {
     const linha = (nome, explicacao, caminho) => h('button', { type: 'button', class: 'tr-linha', 'data-foco': caminho, onclick: () => folhaEscolher(id, { caminho }) }, h('strong', {}, nome), h('small', {}, explicacao));
@@ -177,9 +198,8 @@ function telaTrilha(el, id) {
         botao('Livro que ainda não tenho', () => folhaDeFora(id, trechoId), { 'data-foco': 'fora' }), botao('Passo em aberto', () => folhaAberto(id, trechoId), { 'data-foco': 'aberto' }),
         mesa && botao('Juntar os livros na mesa', () => folhaJuntar(trecho.passos), { 'data-foco': 'mesa' })),
       h('div', { class: 'acoes tr-acoes' },
-        t.passos.length > 1 && botao('Mudar a ordem', () => { ordenando = true; desenhar(); ordem.querySelector('button, input')?.focus(); scrollTo(0, 0); }, { class: 'simples', 'data-foco': 'ordem' }),
-        botao('Editar a trilha', () => folhaEditar(id), { class: 'simples', 'data-foco': 'editar' }),
-        t.passos.some(T.fechado) && T.agora(t).passo && t.encerradaEm && h('a', { class: 'botao', href: endereco(id, true) }, 'Olhar para trás')));
+        t.passos.length > 1 && botao('Mudar a ordem', () => { ordenando = true; desenhar(); ordem.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true }); scrollTo(0, 0); }, { class: 'simples', 'data-foco': 'ordem' }),
+        botao('Editar a trilha', () => folhaEditar(id), { class: 'simples', 'data-foco': 'editar' })));
   }
 
   function desenharResto(trecho) {
@@ -197,7 +217,7 @@ function telaTrilha(el, id) {
     const andar = (p, s) => mudar(id, x => T.andarPasso(x, p.id, s));
     let n = 0;
     trocarFilhos(ordem, h('h2', {}, 'Mudar a ordem'),
-      comprido && h('p', {}, 'Trilha comprida fica mais leve em trechos. Toque no passo em que o próximo começa.'),
+      comprido && h('p', {}, 'Trilha comprida fica mais leve em trechos. Toque no livro que abre o trecho seguinte.'),
       ts.map((x, i) => [
         t.trechos.length > 0 && h('div', { class: 'tr-nome-trecho' },
           h('input', { type: 'text', maxlength: 60, value: x.nome, placeholder: T.nomeDoTrecho({ nome: '' }, i), 'aria-label': `Nome do ${T.nomeDoTrecho({ nome: '' }, i).toLowerCase()}`, 'data-foco': 'n' + x.id, onchange: e => { const v = e.target.value; mudar(id, y => ({ ...y, trechos: y.trechos.map(z => (z.id === x.id ? { ...z, nome: v } : z)) })); } }),
@@ -205,7 +225,10 @@ function telaTrilha(el, id) {
         h('ol', { class: 'tr-ordem' }, x.passos.map((p, k) => {
           const i2 = n++, nome = nomeDe(p);
           return h('li', {}, x === comprido && k > 0
-            ? h('button', { type: 'button', class: 'tr-corta', 'data-foco': 'c' + p.id, 'aria-label': `Começar um trecho em ${nome}`, onclick: () => mudar(id, y => T.abrirTrecho(y, p.id, '')) }, nome) : h('span', {}, nome),
+            ? h('button', { type: 'button', class: 'tr-corta', 'data-foco': 'c' + p.id, 'aria-label': `Começar um trecho em ${nome}`, onclick: async () => {
+              const nova = await mudar(id, y => T.abrirTrecho(y, p.id, '')), x2 = nova?.passos.find(y => y.id === p.id)?.trecho;
+              if (x2) ordem.querySelector(`[data-foco="${CSS.escape('n' + x2)}"]`)?.focus();
+            } }, nome) : h('span', {}, nome),
           h('button', { type: 'button', class: 'so-icone', 'aria-label': `Subir ${nome}`, 'data-foco': 's' + p.id, disabled: i2 === 0, onclick: () => andar(p, -1) }, icone('sobe', 20)),
           h('button', { type: 'button', class: 'so-icone', 'aria-label': `Descer ${nome}`, 'data-foco': 'd' + p.id, disabled: i2 === total - 1, onclick: () => andar(p, 1) }, icone('desce', 20)));
         }))]),
@@ -214,11 +237,12 @@ function telaTrilha(el, id) {
 
   function desenhar() {
     t = lerTrilha(id);
-    if (!t) { el.replaceChildren(); telaPerdida(el); return; }
+    if (sumiu(t)) return;
     titulo.textContent = t.nome;
     pergunta.textContent = t.pergunta; pergunta.hidden = !t.pergunta;
     corpo.hidden = ordenando; ordem.hidden = !ordenando;
     if (ordenando) return void desenharOrdem();
+    frase?.atualizar();
     const trecho = trechoAtual(), i = T.trechosDe(t).findIndex(x => x.id === trecho.id);
     desenharPainel(trecho); desenharLista(trecho);
     cena.desenhar(trecho.passos, livroDe, { nome: t.trechos.length ? T.nomeDoTrecho(trecho, i) : '', soltar });
@@ -229,8 +253,9 @@ function telaTrilha(el, id) {
   corpo.addEventListener('click', e => { const b = e.target.closest('.tr-livro'); if (b) { e.preventDefault(); folhaPasso(id, b.dataset.passo); } });
   desenhar();
   titulo.focus({ preventScroll: true });
-  const parar = acompanhar(el, desenhar);
-  return () => { frase?.salvar(); parar(); };
+  const parar = acompanhar(el, desenhar), escoar = () => frase?.salvar();
+  addEventListener('pagehide', escoar); document.addEventListener('visibilitychange', escoar);
+  return () => { escoar(); parar(); removeEventListener('pagehide', escoar); document.removeEventListener('visibilitychange', escoar); };
 }
 
 /* ---------- olhar para trás ---------- */
@@ -244,6 +269,7 @@ export function percurso(t) {
 }
 
 function telaFim(el, id) {
+  const sumiu = vigia(el);
   const titulo = h('h1', { tabindex: '-1' }, 'Olhar para trás'), voltar = h('a', { class: 'tr-voltar', href: endereco(id) }), pergunta = h('p', { class: 'tr-pergunta' });
   const pilha = h('ol', { class: 'tr-pilhao' }), resposta = h('textarea', { maxlength: 3000, rows: 4 }), rotulo = h('label', { for: 'tr-resposta' }), acoes = h('div', { class: 'acoes' });
   resposta.id = 'tr-resposta';
@@ -255,7 +281,7 @@ function telaFim(el, id) {
 
   function desenhar() {
     const t = lerTrilha(id);
-    if (!t) { el.replaceChildren(); telaPerdida(el); return; }
+    if (sumiu(t)) return;
     const passos = T.pilhaDe(t.passos).filter(T.fechado), medida = p => medidasDe(livroDe(p) || { altura: 18, espessura: 1.8 });
     voltar.textContent = t.nome; pergunta.textContent = t.pergunta; pergunta.hidden = !t.pergunta;
     const escala = Math.min(20, pilha.clientWidth / Math.max(18, ...passos.map(p => medida(p).altura)));

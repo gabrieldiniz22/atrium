@@ -175,3 +175,35 @@ test('planilha: a trilha aparece em uma linha legível, com os passos por extens
   const linha = p.linhas().map(l => (Array.isArray(l) ? l : Object.values(l))).find(l => l.includes(t.id));
   assert.equal(linha[0], 'Trilha: Alma'); assert.equal(linha[3], 'Aberta'); assert.match(linha[4], /^1\. República, 2\. Confissões/);
 });
+
+test('regra 17: o mesmo livro em dois passos em leitura não fica preso em "lendo"', () => {
+  const livro = { id: 'l', titulo: 'X', autores: [], status: 'quero' }; let l = livro;
+  let t = T.porPassos(T.novaTrilha({ nome: 'x' }), [{ ...T.passoDoLivro(livro), id: 'p1' }, { ...T.passoDoLivro(livro), id: 'p2' }]);
+  const faz = (id, estado) => { const fora = t.passos.find(p => p.id !== id && p.estado === 'lendo') || null, r = T.mudarEstado(t, id, estado, { hoje: HOJE, livro: l, emLeituraFora: fora }); t = r.trilha; if (r.livro) l = { ...l, status: r.livro.status }; };
+  faz('p1', 'lendo'); faz('p2', 'lendo'); assert.equal(l.status, 'lendo');
+  faz('p1', ''); assert.equal(l.status, 'lendo', 'o outro passo ainda lê');
+  faz('p2', ''); assert.equal(l.status, 'quero');
+});
+
+test('regra 14: livro que entrou só com ISBN leva o nome para o passo quando ele chega', async () => {
+  const a = await aparelho(), l = await a.D.salvarLivro({ isbn: '8575228609' });
+  const [t] = await a.D.salvarVarios([T.porPassos(T.novaTrilha({ nome: 'x' }), [T.passoDoLivro(l)])]);
+  const voltou = await a.D.salvarVarios([{ id: l.id, titulo: 'Metanoia', autores: ['Jean-Yves Leloup'] }], { automatico: true });
+  assert.equal(voltou.length, 1, 'devolve só o que foi pedido');
+  await a.D.apagarLivro(l.id);
+  assert.deepEqual([a.D.trilha(t.id).passos[0].titulo, a.D.trilha(t.id).passos[0].autor], ['Metanoia', 'Jean-Yves Leloup']);
+});
+
+test('a pilha segue a ordem em que os livros terminaram, mesmo no mesmo dia', async () => {
+  let t = T.porPassos(T.novaTrilha({ nome: 'x' }), ['a', 'b'].map(id => ({ id, titulo: id })));
+  t = T.mudarEstado(t, 'b', 'lido', { hoje: HOJE }).trilha; await new Promise(r => setTimeout(r, 3));
+  t = T.mudarEstado(t, 'a', 'lido', { hoje: HOJE }).trilha;
+  assert.deepEqual(T.pilhaDe(t.passos).map(p => p.id), ['b', 'a']);
+  assert.deepEqual(T.novaTrilha(t), t);
+});
+
+test('o lugar do passo é dito do mesmo jeito em toda tela', () => {
+  let t = T.porPassos(T.novaTrilha({ nome: 'x' }), ['a', 'b', 'c'].map(id => ({ id, titulo: id })));
+  assert.equal(T.dizerLugar(t, 'c'), 'passo 3');
+  t = T.abrirTrecho(t, 'c', 'Os santos'); assert.equal(T.dizerLugar(t, 'c'), 'passo 1 do trecho Os santos'); assert.equal(T.dizerLugar(t, 'b'), 'passo 2 do primeiro trecho');
+});

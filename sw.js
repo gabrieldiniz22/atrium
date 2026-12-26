@@ -5,7 +5,7 @@
    Mudou qualquer arquivo do app? Execute `npm run versao`: é a VERSAO nova que faz os aparelhos baixarem tudo de novo.
    Arquivo novo entra em ARQUIVOS; testes/sincronizacao.test.js confere. */
 'use strict';
-const VERSAO = '655ae8bdf8';
+const VERSAO = 'a6ed6a66af';
 const ARQUIVOS = [
   './',
   './manifest.json',

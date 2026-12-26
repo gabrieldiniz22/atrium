@@ -2,7 +2,7 @@
 import { h, icone, aviso, abrirFolha, campo } from '../ui.js';
 import { STATUS, USOS, medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { livro as lerLivro, livroPorISBN, salvarLivro, apagarLivro, restaurarLivro, biblioteca, salvarBiblioteca, trilhas, mudarTrilha, aoMudar } from '../dados.js';
-import { novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
+import { dizerLugar, novoPasso, passoDoLivro, porPassos, tirarPasso } from '../trilhas.js';
 import { completarLivro, desconhecido, emFila } from '../busca.js';
 import { descreverLocal } from '../arrumar.js';
 import { cm, lombada, semTitulo, seletorDeCor, seletorDeFormato } from './pecas.js';
@@ -159,9 +159,9 @@ export function abrirFicha(id) {
   };
   function pintarTrilhas() {
     const ts = trilhas(), abertas = ts.filter(t => !t.encerradaEm);
-    const meus = ts.flatMap(t => t.passos.map((p, i) => ({ t, p, n: i + 1 }))).filter(x => x.p.livroId === id);
+    const meus = ts.flatMap(t => t.passos.map(p => ({ t, p }))).filter(x => x.p.livroId === id);
     nasTrilhas.hidden = !meus.length;
-    nasTrilhas.replaceChildren(...meus.map(x => h('li', {}, h('a', { href: '#trilhas?t=' + encodeURIComponent(x.t.id), onclick: () => folha.fechar() }, `${x.t.nome}, passo ${x.n}`))));
+    nasTrilhas.replaceChildren(...meus.map(x => h('li', {}, h('a', { href: '#trilhas?t=' + encodeURIComponent(x.t.id), onclick: () => folha.fechar() }, `${x.t.nome}, ${dizerLugar(x.t, x.p.id)}`))));
     porNaTrilha.setAttribute('aria-expanded', String(!escolherTrilha.hidden));
     escolherTrilha.replaceChildren(...abertas.map(t => h('button', { type: 'button', onclick: () => entrar(t) }, t.nome)),
       h('button', { type: 'button', class: 'simples', onclick: async () => { const { folhaNova } = await import('./passo.js'); folhaNova({ aoCriar: entrar }); } }, 'Nova trilha'));

@@ -1,6 +1,6 @@
 // Tudo o que o app guarda no aparelho. A tela lê da memória; cada mudança vai para o IndexedDB.
 import { novoLivro, novoId, TEMAS_INICIAIS, igual, juntarLivros, juntarBibliotecas } from './modelo.js';
-import { novaTrilha, juntarTrilhas } from './trilhas.js';
+import { novaTrilha, novoPasso, passoDoLivro, juntarTrilhas } from './trilhas.js';
 
 // A trilha mora na mesma caixa dos livros, marcada com `tipo`: viaja, se junta e se confirma pelo mesmo caminho.
 const ehTrilha = r => r?.tipo === 'trilha';
@@ -137,7 +137,7 @@ export async function salvarLivro(dados, opcoes) { return (await salvarVarios([d
 
 async function gravarVarios(varios, { automatico = false } = {}) {
   const agora = Date.now(), novos = [];
-  for (const d of varios) {
+  const preparar = (d, automatico) => {
     const antes = d.id && LIVROS.get(d.id);
     const l = novoRegistro({ ...(antes || {}), ...d, bibliotecaId: BIBLIOTECA.id });
     l.criadoEm = antes ? antes.criadoEm : (d.criadoEm || agora);
@@ -145,13 +145,22 @@ async function gravarVarios(varios, { automatico = false } = {}) {
     l.alteradoEm = antes && automatico ? antes.alteradoEm + 1 : Math.max(agora, antes ? antes.alteradoEm + 1 : 0);
     l._pendente = true;
     l._base = baseDe(antes);
-    novos.push(l);
+    return l;
+  };
+  for (const d of varios) novos.push(preparar(d, automatico));
+
+  // o passo guarda uma cópia do nome do livro, para o dia em que ele sair da estante (regra 14)
+  const nomes = new Map(novos.filter(l => !ehTrilha(l) && l.titulo).map(l => [l.id, l]));
+  if (nomes.size) for (const t of [...LIVROS.values()].filter(r => ehTrilha(r) && !r.apagado && !novos.some(n => n.id === r.id)).concat(novos.filter(ehTrilha))) {
+    const passos = t.passos.map(p => { const l = nomes.get(p.livroId), c = l && novoPasso({ ...p, ...passoDoLivro(l) }); return c && (c.titulo !== p.titulo || c.autor !== p.autor) ? c : p; });
+    if (passos.every((p, i) => p === t.passos[i])) continue;
+    if (novos.includes(t)) t.passos = passos; else novos.push(preparar({ id: t.id, passos }, true));
   }
   await banco.gravar('livros', novos.map(l => [l.id, l]));
   for (const l of novos) LIVROS.set(l.id, l);
   contar({ livros: novos });
   avisar({ livros: true });
-  return novos.map(limpo);
+  return novos.slice(0, varios.length).map(limpo);
 }
 export const salvarVarios = emOrdem(gravarVarios);
 

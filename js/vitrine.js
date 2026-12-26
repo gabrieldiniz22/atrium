@@ -4,7 +4,7 @@ import { agrupar } from './ordenar.js';
 import { anoDoLivro } from './epocas.js';
 
 export const CAMINHOS = [
-  { id: 'tema', nome: 'por tema' }, { id: 'epoca', nome: 'do autor mais antigo ao mais novo' },
+  { id: 'tema', nome: 'na ordem dos temas' }, { id: 'epoca', nome: 'do autor mais antigo ao mais novo' },
   { id: 'curtos', nome: 'dos mais curtos aos mais longos' }, { id: 'pergunta', nome: 'com os que falam da pergunta primeiro' },
 ];
 const VAZIAS = new Set('para como qual quais quem onde quando porque sobre entre pela pelo pelas pelos essa esse isso esta este isto minha meus mais menos muito toda todo todos todas ser sem com uma umas uns dos das nos nas que nao são sao fazer faz pode deve existe'.split(' '));

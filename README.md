@@ -25,6 +25,8 @@ npm run servir    # abre em http://localhost:8080
 
 A câmera só funciona em https ou em localhost.
 
+Há também um percurso da trilha no navegador, em `testes/tela/trilhas.cjs`, que precisa do Playwright.
+
 ## Como está dividido
 
 | Onde | O que faz |

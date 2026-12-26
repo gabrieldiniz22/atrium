@@ -1,7 +1,7 @@
 /* Trilhas (tr-). De pé, o que espera; na pilha, o que passou; com a fita, o que está em leitura. */
 .tr-voltar { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 0; color: var(--tinta-2); text-underline-offset: 3px; }
 .tela-trilhas h1 { outline: 0; overflow-wrap: anywhere; }
-.tr-pergunta { font-size: 19px; line-height: 1.35; font-weight: 480; margin-top: -8px; }
+.tr-pergunta { overflow-wrap: anywhere; font-size: 19px; line-height: 1.35; font-weight: 480; margin-top: -8px; }
 
 /* ---------- a cena ---------- */
 .tr-quadro { position: relative; margin-inline: calc(var(--margem) * -1); padding-inline: var(--margem); overflow-x: clip; }
@@ -13,7 +13,8 @@
 .tr-chao { position: absolute; left: 0; top: calc(var(--alto) + 30px); }
 .tr-rotulos { position: absolute; inset: calc(var(--alto) + 30px + 5px) 0 auto; display: flex; font-size: 14px; line-height: 23px; }
 .tr-rotulos .es-placa { position: static; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tr-livro { position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; transition: transform .46s cubic-bezier(.3, .7, .2, 1); cursor: pointer; }
+.tr-livro { position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; transition: transform .46s cubic-bezier(.3, .7, .2, 1); }
+.tela-trilhas .tr-quadro:not(.tr-so) .tr-livro { cursor: pointer; }
 .tr-parada .tr-livro { transition: none; }
 .tr-livro.tr-deitado { box-shadow: inset 0 1px 0 var(--es-fio-claro), 2px 0 3px rgb(var(--sombra) / .28); }
 .tr-livro.tr-deitado .es-texto { padding-bottom: 9px; }
@@ -33,6 +34,8 @@
 .tr-bloco .acoes { margin-top: 8px; }
 .tr-recado { font-size: 19px; font-weight: 560; }
 .tr-frase:empty { display: none; }
+.tr-tambem { font-size: 15px; }
+.tr-tambem button { min-height: 44px; padding-inline: 2px; }
 .tr-curto { min-height: 0; }
 .tr-linhas { display: grid; border-top: 1px solid var(--linha); }
 .tr-linha { display: grid; gap: 2px; justify-content: stretch; justify-items: start; text-align: left; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: none; font-weight: 400; }
@@ -76,21 +79,31 @@
 /* ---------- todas as trilhas ---------- */
 .tr-todas { display: grid; gap: 30px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .tr-todas > a { display: block; text-decoration: none; min-width: 0; overflow-x: clip; }
-.tr-todas .tr-livro { cursor: inherit; }
 .tr-todas .tr-tabua::before { inset-inline: 0; }
 .tr-todas .tr-chao { left: 10px; }
 .tr-todas .tr-rotulos { inset-inline: 10px; }
+.tr-todas { align-items: end; }
+.tr-todas > a > * { overflow-wrap: anywhere; }
+.tr-todas h3 { font-size: 20px; font-stretch: 108%; margin-top: 2px; }
 .tr-todas p { padding-top: 2px; }
+.tr-todas > a { display: grid; grid-template-rows: auto auto 1fr; }
 .tr-convite { display: grid; gap: 14px; }
 
 /* ---------- folhas ---------- */
 .tr-form { display: grid; gap: 16px; }
 .tr-form .fi-erro:empty { display: none; }
 .tr-para { font-weight: 560; }
+.tr-quatro > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; color: var(--tinta-2); }
+.tr-quatro > summary::-webkit-details-marker { display: none; }
+.tr-quatro dl { margin: 4px 0 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.tr-quatro dt { font-weight: 620; }
+.tr-quatro dd { margin: 0; }
+.tr-pista { font-size: 24px; line-height: 1.25; font-weight: 640; font-stretch: 108%; }
+.tr-achado { display: flex; align-items: end; gap: 16px; }
 .tr-opcoes { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .tr-datas { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .tr-folha .folha-corpo { padding-bottom: 0; }
-.tr-escolha { display: grid; gap: 14px; padding-bottom: 16px; }
+.tr-escolha { display: grid; gap: 10px; padding-bottom: 16px; }
 .tr-escolha .es-frase { font-size: 19px; }
 .tr-busca { position: relative; display: block; }
 .tr-busca .icone { position: absolute; left: 12px; top: 12px; color: var(--tinta-2); }
@@ -106,7 +119,7 @@
 .tr-bandeja .tr-tabua { height: calc(var(--alto) + 12px + 12px); margin-bottom: 14px; }
 .tr-bandeja .tr-tabua::before { inset-block-start: calc(var(--alto) + 12px); height: 20px; background: linear-gradient(var(--es-topo) 0 3px, var(--madeira) 3px 10px, var(--madeira-2) 10px 12px, transparent 12px); }
 .tr-bandeja .tr-chao { top: calc(var(--alto) + 12px); }
-.tr-bandeja button { width: 100%; min-height: 52px; }
+.tr-bandeja button { width: 100%; min-height: 48px; }
 
 @media (min-width: 860px) {
   .tr-quadro:not(.tr-so) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 40px; align-items: end; }

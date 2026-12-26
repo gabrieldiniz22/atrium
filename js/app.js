@@ -29,6 +29,8 @@ async function ir() {
   }
   if (meu !== pedido) return;
   desmontar?.();
+  // folha aberta pela tela anterior não fica por cima da nova
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const a of nav.children) a.dataset.tela === tela ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = TELAS[tela].nome + ' | Atrium';
   const el = h('div', { class: 'tela tela-' + tela });

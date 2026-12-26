@@ -68,12 +68,12 @@ export function aviso(texto, { acao, tempo } = {}) {
  * Abre uma folha (embaixo no celular, no centro no computador). Devolve {el, fechar}.
  * `mudou()` diz se há algo escrito e não guardado: aí tocar fora não fecha, e fechar pergunta antes.
  */
-export function abrirFolha(titulo, conteudo, { aoFechar, mudou } = {}) {
+export function abrirFolha(titulo, conteudo, { aoFechar, mudou, perda = 'O que você escreveu aqui será perdido.' } = {}) {
   let perguntando = false;
   const tentarFechar = async () => {
     if (perguntando) return;
     perguntando = true;
-    const pode = !mudou?.() || await confirmar('Fechar sem guardar?', 'O que você escreveu aqui será perdido.', 'Fechar sem guardar');
+    const pode = !mudou?.() || await confirmar('Fechar sem guardar?', perda, 'Fechar sem guardar');
     perguntando = false;
     if (pode && d.open) d.close();
   };
@@ -108,3 +108,31 @@ export function confirmar(titulo, texto, botao) {
     ], { aoFechar: () => ok(resposta) });
   });
 }
+
+/* ---------- redesenhar sem atrapalhar ---------- */
+
+// Quem escreve em um campo e clica em um botão dispara a gravação antes do clique. Se a tela fosse redesenhada nesse
+// intervalo, o botão apertado deixaria de existir e o clique se perderia. O redesenho espera o dedo sair.
+let apertado = false;
+const esperando = new Set();
+globalThis.addEventListener?.('pointerdown', () => { apertado = true; }, true);
+for (const t of ['pointerup', 'pointercancel']) globalThis.addEventListener?.(t, () => {
+  apertado = false;
+  setTimeout(() => { for (const f of [...esperando]) { esperando.delete(f); f(); } }, 60);
+}, true);
+/** Devolve uma versão de `fn` que espera o clique em andamento terminar. */
+export const semInterromper = fn => () => { apertado ? esperando.add(fn) : fn(); };
+
+/**
+ * Troca os filhos de `el` e devolve o foco ao controle de mesmo `data-foco`. Se ele desligou, vai para o par dele
+ * (subir e descer do mesmo item) ou para o botão principal, nunca para o controle de outro item.
+ */
+export function trocarFilhos(el, ...filhos) {
+  const chave = el.contains(document.activeElement) && document.activeElement.dataset.foco;
+  el.replaceChildren(...filhos.flat(Infinity).filter(Boolean));
+  if (!chave) return;
+  const achar = c => el.querySelector(`[data-foco="${CSS.escape(c)}"]:not(:disabled)`), par = { s: 'd', d: 's' }[chave[0]];
+  (achar(chave) || (par && achar(par + chave.slice(1))) || achar('principal'))?.focus({ preventScroll: true });
+}
+/** Nome comprido em aviso toma a tela do celular. */
+export const curto = (s, n = 40) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '\u2026' : s);

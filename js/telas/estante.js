@@ -3,6 +3,7 @@ import { livros, trilhas, biblioteca, preferencia, salvarPreferencia, aoMudar } 
 import { medidasDe, normalizarISBN, semAcento } from '../modelo.js';
 import { CRITERIOS, agrupar, segundoSoDesempata } from '../ordenar.js';
 import { descreverLocal } from '../arrumar.js';
+import { dizerLugar } from '../trilhas.js';
 import { h, icone } from '../ui.js';
 import { abrirFicha } from './ficha.js';
 
@@ -189,7 +190,7 @@ export function montar(el) {
     onclick: () => { if (modo === id) return; modo = id; salvarPreferencia('estante.modo', modo); desenhar(); },
   }, icone(ic));
   const modos = h('div', { class: 'es-modos', role: 'group', 'aria-label': 'Modo de ver' }, botaoModo('lombadas', 'Ver as lombadas', 'estante'), botaoModo('lista', 'Ver em lista', 'lista'));
-  const emVarias = h('small', { class: 'es-nota', hidden: true }, 'Livro em mais de uma trilha fica com a mais antiga das abertas.');
+  const emVarias = h('small', { class: 'es-nota', hidden: true }, 'Livro que está em duas trilhas aparece na mais antiga das abertas.');
   const controles = h('div', { class: 'es-controles' },
     frase, emVarias, h('p', { class: 'es-frase es-filtro' }, 'Mostrar ', porStatus, ' de ', porTema),
     h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
@@ -202,7 +203,7 @@ export function montar(el) {
   function ler() {
     todos = livros(); bib = { ...biblioteca(), trilhas: trilhas() };
     passosDe.clear();
-    for (const t of bib.trilhas) if (!t.encerradaEm) t.passos.forEach((p, i) => { if (p.livroId) passosDe.set(p.livroId, [...(passosDe.get(p.livroId) || []), { trilha: t.id, texto: `Passo ${i + 1} em ${t.nome}` }]); });
+    for (const t of bib.trilhas) if (!t.encerradaEm) t.passos.forEach(p => { if (p.livroId) passosDe.set(p.livroId, [...(passosDe.get(p.livroId) || []), { trilha: t.id, texto: `${t.nome}, ${dizerLugar(t, p.id)}` }]); });
     const usados = new Map(todos.filter(l => l.tema).map(l => [semAcento(l.tema), l.tema]));
     const temas = [...bib.temas.map(t => [semAcento(t), t]).filter(([c]) => usados.delete(c)), ...usados].map(([id, nome]) => ({ id, nome }));
     if (todos.some(l => !l.tema)) temas.push({ id: '-', nome: 'tema não informado' });

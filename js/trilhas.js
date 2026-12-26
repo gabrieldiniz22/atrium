@@ -27,6 +27,7 @@ export function novoPasso(d = {}) {
     parte: texto(d.parte, 80), para: um(d.para, PARA), trecho: texto(d.trecho, 100),
     estado, inicio: dia(d.inicio), fim: FECHADOS.has(estado) ? dia(d.fim) : '',
     antes: estado === 'lendo' && d.antes in STATUS ? d.antes : '',
+    quando: FECHADOS.has(estado) ? Number(d.quando) || 0 : 0,   // instante em que terminou: só desempata o mesmo dia
     nota: longo(d.nota, 600),
   };
 }
@@ -74,8 +75,14 @@ export function agora(t) {
 }
 /** A pilha, de baixo para cima: o que já passou, na ordem em que terminou, e por cima o que está em leitura. */
 export const pilhaDe = passos => [
-  ...passos.filter(fechado).map((p, i) => [p, i]).sort(([a, i], [b, j]) => (a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : i - j)).map(x => x[0]),
+  ...passos.filter(fechado).map((p, i) => [p, i]).sort(([a, i], [b, j]) => (a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : a.quando - b.quando || i - j)).map(x => x[0]),
   ...passos.filter(p => p.estado === 'lendo')];
+
+/** "passo 3" ou, em trilha dividida, "passo 1 do trecho Os santos". A mesma conta do painel. */
+export function dizerLugar(t, passoId) {
+  const ts = trechosDe(t), i = ts.findIndex(x => x.passos.some(p => p.id === passoId)), n = ts[i].passos.findIndex(p => p.id === passoId) + 1;
+  return `passo ${n}` + (ts.length < 2 ? '' : ts[i].nome ? ` do trecho ${ts[i].nome}` : ` do ${nomeDoTrecho(ts[i], i).toLowerCase()}`);
+}
 
 /** Que trilha manda em cada livro ao ordenar a estante: a mais antiga das abertas; sem aberta, a mais antiga. */
 export function lugarNasTrilhas(trilhas) {
@@ -132,7 +139,8 @@ export function tirarTrecho(t, id) {
 }
 
 /**
- * Muda o estado de um passo e diz o que muda no livro. `emLeituraFora`: outro passo, desta ou de outra trilha, também lê este livro.
+ * Muda o estado de um passo e diz o que muda no livro. `emLeituraFora`: o outro passo, desta ou de outra trilha, que também lê
+ * este livro, se houver. O status de antes é o que ele guardou: o de agora já é "lendo" por causa dele.
  * Devolve {trilha, livro}; `livro` é null ou {id, status}.
  */
 export function mudarEstado(t, passoId, estado, { hoje, livro = null, emLeituraFora = false } = {}) {
@@ -142,10 +150,10 @@ export function mudarEstado(t, passoId, estado, { hoje, livro = null, emLeituraF
   let status = null;
   if (estado === 'lendo') {
     campos.inicio = p.inicio || hoje;
-    campos.antes = livro?.status || '';
+    campos.antes = emLeituraFora?.antes ?? livro?.status ?? '';
     if (livro && livro.status !== 'lendo') status = 'lendo';
   } else {
-    if (FECHADOS.has(estado)) campos.fim = p.fim || hoje;
+    if (FECHADOS.has(estado)) { campos.fim = p.fim || hoje; campos.quando = Date.now(); }
     if (livro && estado === 'lido' && !p.parte) status = 'lido';
     else if (livro && p.estado === 'lendo' && livro.status === 'lendo' && !emLeituraFora) status = p.antes;
   }

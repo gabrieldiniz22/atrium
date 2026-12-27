@@ -31,7 +31,7 @@ const TRACOS = {
   lombadas: 'M3 20h18M5 20V5h3v15M10 20V8h3v12M15.2 20 13.6 7l2.9-.4L18.2 20',
   sobe: 'M12 19V5M6 11l6-6 6 6',
   desce: 'M12 5v14M6 13l6 6 6-6',
-  antes: 'M15 5l-7 7 7 7',
+  antes: 'M15 5l-7 7 7 7', descer: 'M6 9.5l6 6 6-6',
   depois: 'M9 5l7 7-7 7',
   afastar: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   virar: 'M4 5h5v14H4zM13 5h7v14h-7M13 5v14M16 9h1.5',
@@ -78,6 +78,28 @@ export function aviso(texto, { acao, tempo } = {}) {
   relogio = setTimeout(() => el.classList.remove('visivel'), tempo || (acao ? 7000 : 3500));
 }
 
+/* ---------- o gesto de voltar ---------- */
+
+// No celular, voltar (o botão ou o dedo na borda) fecha primeiro o que está por cima: uma folha, o livro na mão, a vista de perto.
+// Uma entrada a mais no histórico segura esse gesto. Quem fecha por outro caminho deixa a entrada parada, e ela é pulada depois.
+const camadas = [];
+let naCamada = !!globalThis.history?.state?.camada, ondeEstava = globalThis.location?.hash;
+const segurar = () => { if (!history.state?.camada) { history.pushState({ camada: true }, ''); naCamada = true; } };
+/** Avisa que algo abriu por cima da tela. `fechar` é chamada no gesto de voltar. Devolve a função que se chama quando fecha por outro caminho. */
+export function porCima(fechar) {
+  const c = { fechar }; camadas.push(c); segurar();
+  return () => { const i = camadas.indexOf(c); if (i >= 0) camadas.splice(i, 1); };
+}
+globalThis.addEventListener?.('hashchange', () => { naCamada = !!history.state?.camada; ondeEstava = location.hash; });
+globalThis.addEventListener?.('popstate', () => {
+  const veio = naCamada; naCamada = !!history.state?.camada;
+  if (location.hash !== ondeEstava) { ondeEstava = location.hash; return; }   // trocou de tela: `app.js` cuida
+  if (!veio || naCamada) return;
+  if (!camadas.length) { history.back(); return; }
+  camadas.at(-1).fechar();
+  if (camadas.length) segurar();     // ainda há algo aberto, ou a folha perguntou antes de fechar
+});
+
 /**
  * Abre uma folha (embaixo no celular, no centro no computador). Devolve {el, fechar}.
  * `mudou()` diz se há algo escrito e não guardado: aí tocar fora não fecha, e fechar pergunta antes.
@@ -102,11 +124,13 @@ export function abrirFolha(titulo, conteudo, { aoFechar, mudou, perda = 'O que v
   d.addEventListener('click', e => { if (e.target === d && comecouFora && !mudou?.()) d.close(); });
   d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); tentarFechar(); } });
   d.addEventListener('close', () => {
+    largar();
     const av = d.querySelector('#aviso'); if (av) document.body.append(av);
     d.remove(); aoFechar?.();
   });
   document.body.append(d);
   d.showModal();
+  const largar = porCima(tentarFechar);
   return { el: d, fechar: () => d.open && d.close() };
 }
 

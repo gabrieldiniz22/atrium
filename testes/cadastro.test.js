@@ -265,6 +265,11 @@ test('lista: seções sem # e lista recuada', () => {
   assert.deepEqual(temas('## Filosofia\n| Título | Autor |\n|---|---|\n| [[A República]] | Platão |\n\n## Literatura\n| Título | Autor |\n|---|---|\n| Dom Casmurro | Machado de Assis |'), esperado);
 });
 
+test('lista: a terceira coluna com o nome de um tema da biblioteca vira o tema', () => {
+  const ler = t => lerLista(t, { temas: ['Filosofia', 'Gestão e negócios'] }).livros.map(l => [l.titulo, l.autores?.join(), l.tema]);
+  assert.deepEqual(ler('A República; Platão; filosofia\nO gestor eficaz, Peter Drucker, Gestao e negocios'), [['A República', 'Platão', 'Filosofia'], ['O gestor eficaz', 'Peter Drucker', 'Gestão e negócios']]);
+  assert.deepEqual(ler('Introdução, Filosofia').map(x => x[2]), [undefined], 'com duas partes, pode ser o título'); assert.equal(lerLista('A República; Platão; Filosofia').livros[0].tema, undefined, 'sem os temas, continua como era');
+});
 test('lista: "Autor - Título" é reconhecida pelo autor que se repete', () => {
   const r = lerLista('Platão - A República\nPlatão - Fédon\nMachado de Assis - Dom Casmurro\nMachado de Assis - Quincas Borba');
   assert.deepEqual(r.livros.map(breve), [['A República', 'Platão'], ['Fédon', 'Platão'], ['Dom Casmurro', 'Machado de Assis'], ['Quincas Borba', 'Machado de Assis']]);

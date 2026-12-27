@@ -1,5 +1,5 @@
 // Responder em voz alta: a pergunta sozinha no céu da cúpula. A resposta só entra na página depois do toque (regra 37).
-import { h, icone, trocarFilhos } from '../ui.js';
+import { h, icone, porCima, trocarFilhos } from '../ui.js';
 import * as D from '../dados.js';
 import * as Q from '../questoes.js';
 import { livroDasBases } from '../busca.js';
@@ -40,6 +40,7 @@ export function responderEmVozAlta(quais) {
       deNovo.length > 0 && h('button', { type: 'button', class: 'vz-rever', onclick: () => { fila = deNovo; i = 0; aberta = false; marcadas.clear(); desenhar(true); } }, 'Voltar às que marquei agora')));
     corpo.querySelector('h2').focus({ preventScroll: true });
   }
-  d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal(); desenhar(true);
+  const largar = porCima(() => d.close());
+  d.addEventListener('close', () => { largar(); d.remove(); });
 }

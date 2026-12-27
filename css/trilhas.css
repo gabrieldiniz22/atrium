@@ -1,7 +1,7 @@
 /* Trilhas (tr-). O mosaico em cima; ao lado, o que fazer agora; embaixo, os passos. */
 .tr-voltar { flex: 1 0 100%; display: inline-flex; align-items: center; min-height: 44px; margin: -44px 0 -6px; color: #cdd3ea; text-underline-offset: 4px; }
 .tela-trilhas h1 { outline: 0; overflow-wrap: anywhere; }
-.tr-pergunta { overflow-wrap: anywhere; font: 400 25px/1.25 var(--fonte); margin-bottom: 22px; }
+.tr-pergunta { overflow-wrap: anywhere; font: 400 22.5px/1.25 var(--fonte); margin-bottom: 22px; }
 
 /* ---------- a cena ---------- */
 .tr-quadro:not(.tr-so) { display: grid; gap: 26px; }
@@ -33,14 +33,14 @@
 .tr-bloco { display: grid; gap: 6px; }
 .tr-bloco h2 { font-size: 36px; overflow-wrap: anywhere; }
 .tr-bloco .acoes { margin-top: 8px; }
-.tr-recado { font: 400 27px/1.15 var(--fonte); }
+.tr-recado { font: 400 24.5px/1.15 var(--fonte); }
 .tr-frase:empty { display: none; }
 .tr-tambem { font-size: 15px; }
 .tr-tambem button { min-height: 44px; padding-inline: 2px; }
 .tr-curto { min-height: 0; }
 .tr-linhas { display: grid; border-top: 1px solid var(--linha); }
 .tr-linha { display: grid; gap: 2px; justify-content: stretch; justify-items: start; text-align: left; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: none; font-weight: 400; }
-.tr-linha strong { font: 400 22px/1.2 var(--fonte); text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 4px; }
+.tr-linha strong { font: 400 20px/1.2 var(--fonte); text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 4px; }
 .tr-linha:hover strong { text-decoration-color: currentColor; }
 
 /* ---------- os passos em lista ---------- */
@@ -48,9 +48,9 @@
 .tr-passos li { border-bottom: 1px solid var(--linha); counter-increment: passo; }
 .tr-passo { width: 100%; min-height: 72px; padding: 10px 0; display: grid; align-items: center; grid-template-columns: 38px 30px minmax(0, 1fr); gap: 14px; justify-content: start; justify-items: start; text-align: left; background: none; border: 0; border-radius: 0; font-weight: 450; }
 /* o número alterna vermelho e azul, como as iniciais dos manuscritos */
-.tr-passo::before { content: counter(passo); font: 400 38px/1 var(--fonte); color: var(--fita); justify-self: end; font-variant-numeric: lining-nums; }
+.tr-passo::before { content: counter(passo); font: 400 34px/1 var(--fonte); color: var(--fita); justify-self: end; font-variant-numeric: lining-nums; }
 .tr-passos li:nth-child(even) .tr-passo::before { color: var(--anil); }
-.tr-passo strong { font: 400 23px/1.15 var(--fonte); overflow-wrap: anywhere; }
+.tr-passo strong { font: 400 20.5px/1.15 var(--fonte); overflow-wrap: anywhere; }
 .tr-passo:hover strong { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .tr-passo > span:last-child { display: grid; gap: 2px; }
 /* a pedra: contorno à espera, metade em leitura, inteira quando assentada */
@@ -79,7 +79,7 @@
 .tr-dorso::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
 .tr-pilhao p { white-space: pre-line; }
 .tr-resposta { margin: 34px 0 16px; max-width: 760px; }
-.tr-resposta > label { font: 400 26px/1.2 var(--fonte); }
+.tr-resposta > label { font: 400 23.5px/1.2 var(--fonte); }
 
 /* ---------- todas as trilhas ---------- */
 .tr-todas { display: grid; gap: 34px 44px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
@@ -87,11 +87,11 @@
 .tr-todas > a > div:last-child { display: grid; gap: 6px; overflow-wrap: anywhere; }
 .tr-todas h3 { font-size: 32px; }
 .tr-todas > a:hover h3 { text-decoration: underline; text-decoration-color: var(--fita); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
-.tr-todas p { font: 400 20px/1.25 var(--fonte); }
+.tr-todas p { font: 400 18px/1.25 var(--leitura); }
 .tr-todas .mo-mosaico { transition: rotate .7s cubic-bezier(.2, .8, .3, 1); }
 .tr-todas > a:hover .mo-mosaico { rotate: 5deg; }
 .tr-convite { display: grid; gap: 18px; }
-.tr-convite > p:first-child { font: 400 25px/1.25 var(--fonte); }
+.tr-convite > p:first-child { font: 400 22.5px/1.25 var(--fonte); }
 .tr-fim { display: grid; gap: 30px; }
 .tr-fim > .mo-mosaico { width: min(100%, 460px); }
 
@@ -104,7 +104,7 @@
 .tr-quatro dl { margin: 4px 0 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
 .tr-quatro dt { font-weight: 620; }
 .tr-quatro dd { margin: 0; }
-.tr-pista { font: 400 30px/1.2 var(--fonte); }
+.tr-pista { font: 400 27px/1.2 var(--fonte); }
 .tr-achado { display: flex; align-items: end; gap: 16px; }
 .tr-opcoes { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .tr-datas { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }

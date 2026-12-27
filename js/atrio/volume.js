@@ -1,9 +1,8 @@
 // O livro na mão: sai da estante, gira com o dedo e abre. Medidas de verdade, em centímetros.
 import { Scene, PerspectiveCamera, Group, Mesh, PlaneGeometry, BoxGeometry, BufferGeometry, Float32BufferAttribute, ShaderMaterial, CanvasTexture, SRGBColorSpace, NoColorSpace, LinearFilter, LinearMipmapLinearFilter, DoubleSide, Vector3, Matrix4 } from '../../vendor/three.min.js';
 import { medidasDe } from '../modelo.js';
-import { corDoLivro, desenharCapa, desenharContracapa, desenharLombada, guardaDe, tela } from './encadernar.js';
+import { corDoLivro, desenharCapa, desenharContracapa, desenharGuarda, desenharLombada, tela } from './encadernar.js';
 import { fotoDaCapa } from './acervo.js';
-import { papel } from './marmore.js';
 import { folhaDeRosto, folhaDaEsquerda, exLibris } from './paginas.js';
 
 const mist = (a, b, k) => a + (b - a) * k, limitar = (v, a, b) => Math.min(b, Math.max(a, v)), suave = t => t * t * (3 - 2 * t);
@@ -61,7 +60,7 @@ export class Volume {
     // capa da frente, presa na dobra
     this.dobra = new Group(); this.dobra.position.set(-l / 2, 0, e / 2 - B); g.add(this.dobra);
     const papelao = new Mesh(new BoxGeometry(l, a, B * .9), pano); papelao.position.set(l / 2, 0, B / 2); const frente = new Mesh(new PlaneGeometry(l, a), capa); frente.position.set(l / 2, 0, B + .002);
-    const guarda = papel(guardaDe(livro), 384, Math.round(384 * a / l)), tg = this.tg = textura(guarda), dentro = new Mesh(new PlaneGeometry(l - .5, a - .5), this.#mat({ uTipo: 1, uMapa: textura(exLibris(guarda, livro, extra, l, a)) })); dentro.rotation.y = Math.PI; dentro.position.set(l / 2, 0, -.004);
+    const cg = tela(l, a, Math.min(40, 900 / a)), guarda = cg.canvas; desenharGuarda(cg, livro, l, a); const tg = this.tg = textura(guarda), dentro = new Mesh(new PlaneGeometry(l - .5, a - .5), this.#mat({ uTipo: 1, uMapa: textura(exLibris(guarda, livro, extra, l, a)) })); dentro.rotation.y = Math.PI; dentro.position.set(l / 2, 0, -.004);
     this.dobra.add(papelao, frente, dentro);
     // a guarda solta e a folha de rosto
     const folha = (mapa, verso, z) => { const f = new Mesh(new PlaneGeometry(1, ba, 24, 1), this.#mat({ uTipo: 3, uFolha: 1, uLarg: bl - .1, uMapa: mapa, uVerso: verso })); f.frustumCulled = false; f.position.set(-l / 2 + .02, 0, z); g.add(f); return f; };

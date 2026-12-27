@@ -6,6 +6,7 @@ import { descreverLocal } from '../arrumar.js';
 import { dizerLugar } from '../trilhas.js';
 import { h, icone, aviso, suspenso } from '../ui.js';
 import { abrirFicha } from './ficha.js';
+import { carregarLetras } from '../atrio/letras.js';
 import { criarSala, prepararSala } from './atrio.js';
 import { TEMAS_INICIAIS } from '../modelo.js';
 
@@ -83,23 +84,23 @@ function sobrenome(nome) {
   return p.slice(SUFIXO.test(semAcento(p.at(-1))) && p.length > 2 ? -2 : -1).join(' ');
 }
 
-// largura média de uma letra da Junicode, em relação ao corpo, na largura mais estreita
-const LETRA = { 62: 0.36, 75: 0.41 };
+/** Largura de um texto na letra das lombadas, para corpo 1. */
+const porCorpo = texto => larguraDoTexto(texto, "500 40px 'Literata Titulo', Georgia, serif") / 40;
 /** Escolhe corpo, número de linhas e o quanto do autor cabe, para o espaço de uma lombada. */
 function compor(titulo, autor, grossura, comprimento) {
   if (grossura < 12) return null;
-  let melhor = null;
+  const largo = Math.max(.1, porCorpo(titulo)); let melhor = null;
   for (const nome of [autor, sobrenome(autor), '']) {
     for (const linhas of [1, 2, 3]) {
       const teto = Math.min(27, (grossura - 1 - linhas * 1.5) / (linhas * 1.06 + 0.08));
       if (teto < 9) break;
       const corpoAutor = Math.max(9, Math.min(13, teto * 0.8));
-      const resta = comprimento - (nome ? nome.length * corpoAutor * LETRA[62] + 12 : 0);
+      const resta = comprimento - (nome ? porCorpo(nome) * corpoAutor + 12 : 0);
       if (resta < comprimento * 0.4) continue;
-      const cabe = (linhas * resta * (linhas > 1 ? 0.84 : 0.98)) / Math.max(1, titulo.length * LETRA[62]);
+      const cabe = (linhas * resta * (linhas > 1 ? 0.80 : 0.97)) / largo;
       const corpo = Math.min(teto, cabe);
       // o nome vale a pena enquanto o título continua com um corpo bom para a grossura
-      if (!melhor || corpo > melhor.corpo * (melhor.nome === nome ? 1.12 : 1.35)) melhor = { nome, linhas, corpo, corpoAutor, folgado: cabe > teto * 1.16 };
+      if (!melhor || corpo > melhor.corpo * (melhor.nome === nome ? 1.12 : 1.35)) melhor = { nome, linhas, corpo, corpoAutor };
     }
   }
   if (!melhor) return null;
@@ -115,7 +116,7 @@ export function preencherLombada(b, livro, l, a) {
   b.className = 'es-lombada' + (livro.cor ? '' : ' es-crua') + (lendo ? ' es-lendo' : '');
   b.style.cssText = `width:${l}px;height:${a}px` + (livro.cor ? `;--cor:${livro.cor};--letra:${tintaSobre(livro.cor)}` : '');
   const t = compor(titulo, autor, l, a - 18 - (lendo ? 24 : 0));
-  b.replaceChildren(...(t ? [h('span', { class: 'es-texto', 'aria-hidden': 'true', style: { fontStretch: t.folgado ? '88%' : '75%' } },
+  b.replaceChildren(...(t ? [h('span', { class: 'es-texto', 'aria-hidden': 'true' },
     h('span', { class: 'es-titulo' + (t.linhas > 1 ? ' es-linhas' : ''), style: { fontSize: t.corpo + 'px' } }, titulo),
     t.nome && h('span', { class: 'es-autor', style: { fontSize: t.corpoAutor + 'px' } }, t.nome))] : []));
 }
@@ -208,9 +209,8 @@ export function montar(el) {
     { junto: [emVarias, h('div', { class: 'menu-risco' }), h('p', { class: 'op-linha' }, h('span', {}, 'Mostrar'), porStatus), h('p', { class: 'op-linha' }, h('span', {}, 'Tema'), porTema)] });
   // o filtro ligado fica à vista, e um toque o tira: ninguém procura um livro que está escondido
   const soEstes = h('button', { type: 'button', class: 'suspenso es-ativo', hidden: true, onclick: () => limparFiltros(false) });
-  const lupa = h('button', { type: 'button', class: 'suspenso so-icone es-lupa', 'aria-label': 'Buscar e mudar o modo de ver', 'aria-expanded': 'false', onclick: () => { const a = controles.classList.toggle('aberta'); lupa.setAttribute('aria-expanded', String(a)); if (a) busca.focus({ preventScroll: true }); } }, icone('busca'));
-  const controles = h('div', { class: 'es-controles' + (filtros.busca ? ' aberta' : '') }, h('div', { class: 'es-ordem' }, ordenar, soEstes), lupa,
-    h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca), modos));
+  const lupa = h('button', { type: 'button', class: 'suspenso so-icone es-lupa', 'aria-label': 'Buscar', 'aria-expanded': 'false', onclick: () => { const a = controles.classList.toggle('aberta'); lupa.setAttribute('aria-expanded', String(a)); if (a) busca.focus({ preventScroll: true }); } }, icone('busca'));
+  const controles = h('div', { class: 'es-controles' + (filtros.busca ? ' aberta' : '') }, h('div', { class: 'es-ordem' }, ordenar, soEstes), modos, lupa, h('div', { class: 'es-busca' }, h('label', {}, icone('busca', 20), busca)));
   const palco = h('div', { class: 'es-palco' });
   const resumo = h('div', { class: 'es-resumo', 'aria-hidden': 'true', hidden: true });
   el.append(h('header', {}, h('h1', {}, 'Estante'), contagem), controles, palco, resumo);
@@ -274,7 +274,7 @@ export function montar(el) {
     // os livros começam na mesma margem do texto; a tábua vai de ponta a ponta
     palco.className = 'es-palco es-lombadas';
     const largura = palco.clientWidth, lado = parseFloat(getComputedStyle(el).paddingLeft), escala = largura < 600 ? 9.6 : 10.6;
-    const medir = t => Math.ceil(larguraDoTexto(t, '400 17px Junicode, serif'));
+    const medir = t => Math.ceil(larguraDoTexto(t, "400 15.5px Literata, Georgia, serif")) + 2;
     fileiras = distribuir(grupos, largura - lado * 2, escala, g => medir(`${g.rotulo} ${numero(g.livros.length)}`) + 24);
     palco.replaceChildren(h('div', { class: 'es-movel', role: 'group', 'aria-label': 'Livros na estante. Use as setas para andar entre eles.' },
       fileiras.map(f => h('div', { class: 'es-prateleira', style: { '--alto': f.alto + 'px' } },
@@ -489,7 +489,7 @@ export function montar(el) {
   const observador = new ResizeObserver(() => { if (palco.clientWidth !== larguraDesenhada) atualizar(); });
   observador.observe(palco);
   // o rótulo é medido com a fonte da tela: se ela chegar depois, desenha de novo
-  if (document.fonts && !document.fonts.check('400 17px Junicode')) document.fonts.load('400 17px Junicode').then(() => el.isConnected && atualizar());
+  if (document.fonts && !(document.fonts.check('400 16px Literata') && document.fonts.check("500 40px 'Literata Titulo'"))) carregarLetras().then(() => { for (const v of lombadas.values()) v.marca = ''; el.isConnected && atualizar(); });
   const parar = aoMudar(atualizar);
   return () => { sala?.parar(); sala = null; parar(); observador.disconnect(); clearTimeout(espera); largar(); removeEventListener('scroll', aoRolar); };
 }

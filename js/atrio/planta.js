@@ -72,3 +72,25 @@ export function livroEm(p, vao, x, y, folga = 0) {
   }
   return melhor;
 }
+
+/** Onde há livros em cada nicho: {vao: {x0, x1, y0, y1}} pelo meio dos livros das pontas, e {pe, topo} das prateleiras usadas. Nicho sem livros fica de fora. */
+export function areasDosLivros(p) {
+  const areas = {};
+  for (const l of p.lugares.values()) {
+    const a = areas[l.vao] ||= { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, pe: Infinity, topo: -Infinity }, meio = l.y + l.a / 2;
+    a.x0 = Math.min(a.x0, l.x); a.x1 = Math.max(a.x1, l.x); a.y0 = Math.min(a.y0, meio); a.y1 = Math.max(a.y1, meio); a.pe = Math.min(a.pe, l.y); a.topo = Math.max(a.topo, l.teto);
+  }
+  return areas;
+}
+/** Este ponto do nicho fica em uma prateleira com livros? É só ali que a sala deixa chegar perto. */
+export const temLivros = (areas, vao, y) => { const a = areas[vao]; return !!a && y > a.pe - .06 && y < a.topo + .04; };
+/**
+ * De perto, o olhar não sai de onde há livros. `s` são metros ao longo da parede e `y` a altura: devolve os dois já corrigidos.
+ * Passa de um nicho para o vizinho quando o vizinho também tem livros; senão, para no meio do livro da ponta.
+ */
+export function prenderOlhar(p, areas, s, y) {
+  const passo = NICHO.passo, tem = v => !!areas[((v % p.n) + p.n) % p.n]; let k = Math.round(s / passo);
+  if (!tem(k)) { let d = 1; while (d < p.n && !tem(k + d) && !tem(k - d)) d++; if (d >= p.n) return { s, y }; const lado = tem(k - d) && (!tem(k + d) || s <= k * passo) ? -1 : 1; k += lado * d; s = k * passo - lado * passo / 2; }
+  const a = areas[((k % p.n) + p.n) % p.n], x = s - k * passo;
+  return { s: k * passo + limitar(x, tem(k - 1) ? -passo : a.x0, tem(k + 1) ? passo : a.x1), y: limitar(y, a.y0, a.y1) };
+}

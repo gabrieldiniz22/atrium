@@ -25,14 +25,29 @@ O que ficou de fora de propósito: andar em primeira pessoa (cansa no celular), 
 | [Jardim pintado da vila de Lívia](https://www.finestresullarte.info/en/works-and-artists/a-garden-in-a-first-century-b-c-e-room-the-viridarium-of-livia-at-the-national-roman-museum), hoje no Museu Nacional Romano | Os nichos sem livros são um jardim, que abre espaço conforme a biblioteca cresce |
 | [Vermelho nas inscrições, em Plínio, História natural 33.122](https://sarahemilybond.com/2021/05/12/a-red-letter-way-color-writing-and-reading-in-antiquity-and-the-middle-ages/) | O nome do tema gravado na pedra e pintado de vermelho; o vermelho alternado com azul nos números da trilha |
 | [Cícero a Varrão, Epistulae ad Familiares 9.4](https://wist.info/cicero-marcus-tullius/43635/), 46 a.C. | A frase em volta da sala: "Si hortum in bibliotheca habes, deerit nihil", se tens um jardim na biblioteca, nada faltará |
-| Panteão de Roma | O óculo, e a mancha de sol que anda pela parede conforme a hora |
+| Panteão de Roma | O óculo, por onde o luar cai na água |
+| [Mosaicos com golfinho e âncora, em Delos](https://historica.unibo.it/handle/20.500.14008/28248) | O fundo da água quando ainda não há trilha: golfinhos em roda e uma âncora no meio |
+
+## A noite e as tochas
+
+- **Quente contra frio**: a luz principal é a do fogo, alaranjada, e a sombra puxa para o azul do luar. É a receita de [um artista da Arkane Studios para o Creative Bloq](https://www.creativebloq.com/3d/how-to-create-an-atmospheric-painterly-environment-in-unreal-engine) e a que a Unity mostra em [ambientes com pouco recurso](https://unity.com/en/blog/how-to-create-atmospheric-environments-on-a-budget).
+- **A luz conta de onde vem**: cada tocha faz a sombra da tábua e do batente dentro do nicho, e o ouro e os dorsos devolvem o brilho das duas tochas mais próximas.
+- **O fogo treme, a sala não**: a posição e a força de cada chama variam um pouco, cada uma no seu tempo. Com movimento reduzido, ficam paradas.
+
+## Os controles
+
+- **Setas em lugar fixo**: as [diretrizes de usabilidade do governo dos Estados Unidos, item 7:2](https://webarchive.library.unt.edu/web/20090117030743/http:/www.usability.gov/pdfs/chapter7.pdf), pedem os elementos de navegação agrupados e sempre no mesmo lugar. Quem passa de nicho em nicho não precisa procurar o botão de novo.
+- **Os controles junto do conteúdo e à vista**, como pede o [Nielsen Norman Group para carrosséis](https://www.nngroup.com/articles/designing-effective-carousels/).
+- **O nome que abre a lista** é o menu suspenso da Apple: o rótulo diz onde se está e leva a qualquer outro lugar em dois toques.
 
 ## Como as peças são feitas
 
-- **Papel marmorizado**: gotas que empurram as anteriores e pentes que arrastam a tinta, como em [Lu, Jaffer e colegas, 2012](https://www.gwern.net/doc/cs/cellular-automaton/2012-lu.pdf). Cada tema tem o seu, no arco do nicho e na guarda do livro.
 - **Mosaico da trilha**: as pedras se ajeitam seguindo os contornos, pelo método de [Hausner, 2001](https://history.siggraph.org/?p=116956). As figuras foram desenhadas para o app em `ferramentas/mosaicos.cjs`.
-- **Capa**: quando a base não tem foto, o app encaderna: rótulo sobre marmorizado, medalhão dourado, título grande, arcos ou horizonte, sempre a partir da cor do livro.
+- **Capa**: quando a base não tem foto, o app encaderna, com uma figura tirada do título ou do tema: estampada em todo o pano, grande em uma moldura, gravada no mesmo tom, ao pé de um título grande ou em meia encadernação de couro. O modelo são os [Clothbound Classics da Penguin](https://www.penguin.co.uk/discover/articles/clothbound-classics-kate-middleton-coralie-bickford-smith), de Coralie Bickford-Smith: pano, no máximo duas cores, ouro e um motivo tirado do livro. Nenhum desenho dela está aqui; as figuras são do [Game-icons.net](https://game-icons.net).
 
 ## A letra
 
-[Junicode](https://en.wikipedia.org/wiki/Junicode), de Peter S. Baker, parte dos tipos usados em Oxford no livro de George Hickes (1703 a 1705) e foi feita para quem estuda manuscritos. Serve ao Atrium por dois motivos: tem cara de página impressa, não de painel, e varia de largura, então o título se estreita para caber em uma lombada fina. Nos textos pequenos, a Ysabeau, sem serifa e de esqueleto humanista.
+- [Literata](https://type-together.com/literata-book), da TypeTogether, foi encomendada pelo Google para o Play Livros, para se ler um romance inteiro em qualquer tela. Fica nos títulos, nos livros e no que se lê em parágrafo.
+- [Source Sans](https://www.adobe.com/products/type/font-information/source-sans-pro-readme.html), de Paul D. Hunt, foi a primeira letra aberta da Adobe, pensada para interfaces. Fica nos botões, rótulos e textos pequenos.
+
+Antes delas o app usou Junicode e Ysabeau, trocadas porque a primeira tinha cara de manuscrito e a segunda era fina demais nos botões.

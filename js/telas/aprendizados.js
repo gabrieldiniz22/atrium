@@ -6,7 +6,10 @@ import * as Q from '../questoes.js';
 import { semAcento } from '../modelo.js';
 import { nomeDoPasso } from '../trilhas.js';
 import { livroDasBases, perguntasDoLivro } from '../busca.js';
-import { papel, paletaDe } from '../atrio/marmore.js';
+import { emblemaDoNome, estampar, pintarEmblema } from '../atrio/emblemas.js';
+import { OURO } from '../atrio/encadernar.js';
+import { ajustar } from '../cor.js';
+import { sorteio } from '../atrio/sorteio.js';
 import { nomeDoLivro } from './estante.js';
 import { abrirFicha } from './ficha.js';
 import { escolherUm, folhaPasso, porExtenso, endereco as daTrilha } from './passo.js';
@@ -29,10 +32,16 @@ function acompanhar(el, redesenhar) {
   return parar;
 }
 
-/** O papel marmorizado do tema, sorteado pela identidade dele: o mesmo na capa do caderno e no alto da página. */
-function marmore(n, L, A) {
-  const tela = h('canvas', { 'aria-hidden': 'true' }); tela.width = L; tela.height = A;
-  tela.getContext('2d').drawImage(papel(n.id, L, A), 0, 0);
+// o pano de cada caderno, escolhido pela identidade do tema: o mesmo na capa e no alto da página
+const PANOS = ['#24407a', '#7c2430', '#1f5a4c', '#5b3a6e', '#8a4a22', '#0f5d6b', '#3d4a2a', '#6b2440'];
+const panoDe = n => PANOS[Math.floor(sorteio('pano ' + n.id)() * PANOS.length)];
+/** O pano do caderno com a figura do tema: grande e a ouro na capa, estampada em fundo no alto da página. */
+function pano(n, L, A, capa) {
+  const tela = h('canvas', { 'aria-hidden': 'true' }), cor = panoDe(n), figura = emblemaDoNome(n.nome); tela.width = L; tela.height = A;
+  const c = tela.getContext('2d'); c.fillStyle = cor; c.fillRect(0, 0, L, A); c.fillStyle = ajustar(cor, { claro: .07 });
+  if (!capa) { estampar(c, figura, L, A, L / 11); return tela; }
+  const x = L * .15, l = L - x, lado = l * .44; c.fillStyle = OURO; pintarEmblema(c, figura, x + (l - lado) / 2, A * .56, lado);
+  c.strokeStyle = OURO; c.lineWidth = L * .007; c.strokeRect(x + l * .07, l * .07, l * .86, A - l * .14);
   return tela;
 }
 /** Botão redondo com um menu de ações: [[ícone, texto, fn]]. */
@@ -67,7 +76,7 @@ function telaTema(el, id, perguntaId) {
   const perdido = () => el.replaceChildren(h('header', {}, h('h1', {}, 'Aprendizados')), h('p', {}, 'Este tema não está mais aqui. Ele pode ter sido apagado em outro aparelho.'), h('div', { class: 'acoes secao' }, h('a', { class: 'botao', href: '#aprendizados' }, 'Ver todos os temas')));
   if (!n) perdido();
   const titulo = h('h1', { tabindex: '-1' }), abertura = h('p', { class: 'ap-abertura' }), acima = h('div', { class: 'acoes ap-acoes' }), lista = h('ol', { class: 'ap-perguntas' }), depois = h('div', { class: 'acoes ap-acoes' });
-  if (n) el.append(h('header', { class: 'ap-alto' }, marmore(n, 1000, 330), h('a', { class: 'tr-voltar', href: '#aprendizados' }, 'Todos os temas'), titulo,
+  if (n) el.append(h('header', { class: 'ap-alto' }, pano(n, 1200, 396), h('a', { class: 'tr-voltar', href: '#aprendizados' }, 'Todos os temas'), titulo,
     menuDeAcoes([['editar', 'Editar o tema', () => folhaTema(id)], ['levar', 'Levar para o Obsidian', () => levar([D.tema(id)])]])), h('div', { class: 'ap-tema' }, abertura, acima, lista, depois));
 
   function desenhar() {
@@ -121,8 +130,8 @@ function telaTudo(el) {
     escolherUm({ titulo: 'Anotar que livro?', aoEscolher: l => folhaAnotar(l.id) });
   }
   function caderno(n) {
-    if (!cadernos.has(n.id)) cadernos.set(n.id, marmore(n, 300, 400));
-    return h('a', { class: 'ap-caderno', href: endereco(n.id), 'data-foco': n.id, style: { '--lombo': paletaDe(n.id)[3] } }, cadernos.get(n.id), h('span', { class: 'ap-rotulo' }, n.nome));
+    if (!cadernos.has(n.id)) cadernos.set(n.id, pano(n, 450, 600, true));
+    return h('a', { class: 'ap-caderno', href: endereco(n.id), 'data-foco': n.id, style: { '--lombo': ajustar(panoDe(n), { claro: -.12 }) } }, cadernos.get(n.id), h('span', { class: 'ap-rotulo' }, n.nome));
   }
   const linha = (n, p, extra) => h('li', {}, h('a', { href: endereco(n.id, p.id), 'data-foco': 'p' + p.id }, h('span', { class: 'ap-texto' }, p.texto), h('small', {}, extra || n.nome)));
 

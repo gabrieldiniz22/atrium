@@ -1,7 +1,7 @@
 // Abre os dados e troca de tela pelo endereço (#estante, #trilhas, #aprendizados, #adicionar, #arrumar, #ajustes).
 import { abrir } from './dados.js';
 import { h, icone, suspenso } from './ui.js';
-import { iniciarLuz } from './luz.js';
+import { carregarLetras } from './atrio/letras.js';
 
 const TELAS = {
   estante: { nome: 'Estante', carregar: () => import('./telas/estante.js') },
@@ -32,9 +32,8 @@ function realcar() {
 new ResizeObserver(realcar).observe(nav.querySelector('.nav-capsula'));
 
 // as capas são desenhadas em tela: a letra precisa estar pronta antes
-for (const f of ['400 20px', '500 20px']) document.fonts?.load(f + ' Junicode').catch(() => {});
+carregarLetras();
 const { persistente } = await abrir();
-iniciarLuz();
 let desmontar = null, pedido = 0;
 async function ir() {
   const id = location.hash.slice(1).split('?')[0];

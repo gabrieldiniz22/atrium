@@ -1,45 +1,37 @@
-/* Atrium. Azul lápis da cúpula, vermelho das inscrições, ouro e pedra. De dia, pedra clara; de noite, o céu. */
-@font-face { font-family: Junicode; src: url(../fontes/junicode-romana.woff2) format('woff2'); font-weight: 300 700; font-stretch: 75% 125%; font-display: swap; }
-@font-face { font-family: Ysabeau; src: url(../fontes/ysabeau.woff2) format('woff2'); font-weight: 1 1000; font-display: swap; }
+/* Atrium. É sempre noite: azul lápis da cúpula, ouro à luz do fogo, marfim e o vermelho das inscrições. */
+@font-face { font-family: 'Literata Titulo'; src: url(../fontes/literata-titulo.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Literata; src: url(../fontes/literata.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Literata Grego'; src: url(../fontes/literata-grego.woff2) format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+300-304, U+306, U+308, U+313-314, U+342, U+345, U+370-3FF, U+1F00-1FFF; }
+@font-face { font-family: 'Atrium Texto'; src: url(../fontes/atrium-texto.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
-  color-scheme: light;
-  --parede: #dde1df; --parede-2: #c9d1d1; --papel: #f4f5f1; --tinta: #131b3a; --tinta-2: #48506d;
-  --linha: #aeb6ba; --madeira: #5a3018; --madeira-2: #371b0c; --fita: #a62f17; --sobre-fita: #fff;
-  --ouro: #9a6b16; --anil: #1c3c8c; --sobre-anil: #f7f1df; --erro: #96230f; --sombra: 14 20 48;
+  color-scheme: dark;
+  --parede: #0a1130; --parede-2: #18224e; --papel: #121b42; --tinta: #f2ead6; --tinta-2: #adb5d6;
+  --linha: #37437a; --madeira: #6b3d20; --madeira-2: #43230f; --fita: #ff9468; --sobre-fita: #2c0d04;
+  --ouro: #e3b553; --anil: #e3b553; --sobre-anil: #1a1433; --erro: #ffa58c; --sombra: 0 0 0;
   --ceu: #0d1740; --marfim: #f5ecd6; --dourado: #e3b553;
-  --fonte: Junicode, Georgia, 'Times New Roman', serif; --texto: Ysabeau, 'Gill Sans', system-ui, sans-serif;
+  /* títulos, livros e placas; o que se lê em parágrafo; botões, rótulos e o resto */
+  --fonte: 'Literata Titulo', 'Literata Grego', Georgia, serif; --leitura: Literata, 'Literata Grego', Georgia, serif; --texto: 'Atrium Texto', system-ui, 'Segoe UI', sans-serif;
   /* o vidro lápis: menu, painéis e botões que ficam suspensos por cima do conteúdo */
   --vidro: rgb(13 23 64 / .82); --vidro-denso: rgb(13 23 64 / .93); --desfoque: blur(20px) saturate(1.6);
   --luz-vidro: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(245 236 214 / .16), 0 12px 34px rgb(4 8 30 / .42);
   /* o espaço que o menu ocupa: embaixo no celular, em cima no computador */
   --chao: max(12px, calc(env(safe-area-inset-bottom) - 10px)); --nav: calc(60px + var(--chao)); --margem: 18px; --raio: 12px;
 }
-:root[data-luz=noite] {
-  color-scheme: dark;
-  --parede: #0a1130; --parede-2: #18224e; --papel: #121b42; --tinta: #f2ead6; --tinta-2: #adb5d6;
-  --linha: #37437a; --madeira: #6b3d20; --madeira-2: #43230f; --fita: #ff9468; --sobre-fita: #2c0d04;
-  --ouro: #e3b553; --anil: #e3b553; --sobre-anil: #1a1433; --erro: #ffa58c; --sombra: 0 0 0;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-luz]) {
-    color-scheme: dark;
-    --parede: #0a1130; --parede-2: #18224e; --papel: #121b42; --tinta: #f2ead6; --tinta-2: #adb5d6;
-    --linha: #37437a; --madeira: #6b3d20; --madeira-2: #43230f; --fita: #ff9468; --sobre-fita: #2c0d04;
-    --ouro: #e3b553; --anil: #e3b553; --sobre-anil: #1a1433; --erro: #ffa58c; --sombra: 0 0 0;
-  }
-}
 
 *, *::before, *::after { box-sizing: border-box; }
+/* dois toques seguidos não selecionam nada nos controles; o que se lê e o que se escreve continua podendo ser copiado */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable], .li, .copiavel, .copiavel * { -webkit-user-select: text; user-select: text; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; background: var(--parede); }
 body {
-  margin: 0; background: var(--parede); color: var(--tinta); font: 450 17.5px/1.45 var(--texto); font-variant-numeric: lining-nums; min-height: 100dvh;
+  margin: 0; background: var(--parede); color: var(--tinta); font: 400 17px/1.5 var(--texto); font-variant-numeric: lining-nums; min-height: 100dvh;
 }
 h1, h2, h3 { margin: 0; line-height: 1.08; text-wrap: balance; font-family: var(--fonte); font-weight: 400; }
-h1 { font-size: 46px; letter-spacing: -.005em; }
-h2 { font-size: 28px; }
-h3 { font-size: 23px; }
+h1 { font-size: 40px; letter-spacing: -.012em; }
+h2 { font-size: 26px; }
+h3 { font-size: 21px; }
 p { margin: 0; max-width: 62ch; }
 small { font-size: 15.5px; color: var(--tinta-2); }
 a { color: inherit; }
@@ -125,7 +117,7 @@ button.suspenso:focus-visible { outline-color: var(--dourado); }
   .nav-adicionar .icone { width: 24px; height: 24px; }
   #palco { padding-bottom: 64px; }
   .tela > header { padding-top: 164px; padding-bottom: 26px; margin-bottom: 34px; background-size: cover, auto 390px; }
-  h1 { font-size: 64px; }
+  h1 { font-size: 56px; }
 }
 
 @media (max-width: 1120px) { .marca { display: none; } }
@@ -162,9 +154,8 @@ textarea { min-height: 120px; resize: vertical; }
 .painel { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; }
 
 /* a nota: cinco estrelas recortadas de uma faixa só, dourada até onde a nota vai */
-.estrelas { --n: 0; display: inline-block; width: 5.6em; height: 1.1em; vertical-align: -.16em; background: linear-gradient(90deg, var(--estrela, #c98f1f) calc(var(--n) * 20%), color-mix(in srgb, currentColor 24%, transparent) 0);
+.estrelas { --n: 0; display: inline-block; width: 5.6em; height: 1.1em; vertical-align: -.16em; background: linear-gradient(90deg, var(--dourado) calc(var(--n) * 20%), color-mix(in srgb, currentColor 24%, transparent) 0);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.8l3 6.7 7.2.8-5.4 4.9 1.5 7.2L12 17.7l-6.3 3.7 1.5-7.2L1.8 9.3 9 8.500z'/%3E%3C/svg%3E") 0 0 / 20% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.8l3 6.7 7.2.8-5.4 4.9 1.5 7.2L12 17.7l-6.3 3.7 1.5-7.2L1.8 9.3 9 8.500z'/%3E%3C/svg%3E") 0 0 / 20% 100%; }
-:root[data-luz=noite] .estrelas, .com-atrio .estrelas { --estrela: var(--dourado); }
 .nota { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 46px; }
 .nota-faixa { position: relative; display: inline-block; font-size: 36px; line-height: 1; }
 .nota-faixa .estrelas { display: block; }
@@ -182,7 +173,7 @@ dialog.folha::before { content: ''; flex: none; height: 5px; background: repeati
 dialog.folha[open] { display: flex; flex-direction: column; animation: subir .24s cubic-bezier(.2, .8, .3, 1); }
 dialog.folha::backdrop { background: rgb(6 10 32 / .62); }
 dialog.folha > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 8px 12px 20px; border-bottom: 1px solid var(--linha); }
-.folha-corpo { --margem: 20px; padding: 18px var(--margem) calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; display: grid; gap: 18px; }
+.folha-corpo { --margem: 20px; padding: 18px var(--margem) calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: 18px; }
 .folha input, .folha select, .folha textarea { background: var(--parede); border-color: transparent; }
 @keyframes subir { from { transform: translateY(28px); opacity: 0; } }
 @media (min-width: 860px) { dialog.folha { margin: auto; width: min(700px, 92vw); border-radius: 26px; } }

@@ -1,8 +1,10 @@
 // As páginas do livro na mão: ex-líbris, folha de rosto e a página da esquerda, compostas como em um livro antigo.
 import { tela } from './encadernar.js';
+import { emblemaDe, pintarEmblema } from './emblemas.js';
+import { LETRA } from './letras.js';
 
 const PAPEL = '#f2ecdb', PRETO = '#1c1a1e', RUBRO = '#b23a1c', ANIL = '#24407f';
-const F = (corpo, peso = 400) => `${peso} ${corpo}px Junicode, Georgia, serif`;
+const F = (corpo, peso = 400) => `${peso} ${corpo}px ${LETRA}`;
 const cabe = (c, t, larg, corpo, peso, piso = .4) => { for (; corpo > piso; corpo *= .94) { c.font = F(corpo, peso); if (c.measureText(t).width <= larg) break; } return corpo; };
 function quebrar(c, t, larg) { const linhas = ['']; for (const p of String(t).split(/\s+/)) { const com = linhas.at(-1) ? linhas.at(-1) + ' ' + p : p; if (c.measureText(com).width <= larg || !linhas.at(-1)) linhas[linhas.length - 1] = com; else linhas.push(p); } return linhas; }
 
@@ -13,7 +15,7 @@ function folha(l, a) {
   c.textAlign = 'center'; c.textBaseline = 'alphabetic'; return c;
 }
 
-/** Guarda marmorizada com o ex-líbris da biblioteca colado. */
+/** Guarda estampada com o ex-líbris da biblioteca colado. */
 export function exLibris(guarda, livro, { biblioteca = '' }, l, a) {
   const c = tela(l, a, Math.min(40, 1000 / a)); c.drawImage(guarda, 0, 0, l, a);
   const w = Math.min(6.4, l * .5), h = w * 1.28, x = (l - w) / 2, y = (a - h) / 2; c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x + .08, y + .12, w, h); c.fillStyle = PAPEL; c.fillRect(x, y, w, h);
@@ -35,7 +37,7 @@ export function folhaDeRosto(livro, extra, l, a) {
   for (; corpo > .6; corpo *= .94) { c.font = F(corpo, 400); linhas = quebrar(c, t, w); if (linhas.length <= 4 && linhas.every(x => c.measureText(x).width <= w)) break; }
   c.fillStyle = RUBRO; linhas.forEach((x, i) => c.fillText(x, cx, y + i * corpo * 1.04 + corpo * .4)); y += linhas.length * corpo * 1.04 + corpo * .35;
   if (livro.subtitulo) { c.fillStyle = PRETO; c.font = F(.80); for (const x of quebrar(c, livro.subtitulo, w * .92).slice(0, 3)) { c.fillText(x, cx, y); y += .96; } }
-  c.fillStyle = ANIL; c.font = F(1.5); c.fillText('❦', cx, Math.max(y + 1.4, a * .60));
+  c.fillStyle = ANIL; const lado = l * .24; pintarEmblema(c, emblemaDe(livro), cx - lado / 2, Math.max(y + .6, a * .54), lado);
   c.fillStyle = PRETO; y = a * .84; const pe = [livro.editora, livro.ano ? String(livro.ano) : ''].filter(Boolean); for (const x of pe) { cabe(c, x, w, .78, 500); c.fillText(x, cx, y); y += .98; }
   return c.canvas;
 }

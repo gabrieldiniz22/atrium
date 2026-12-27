@@ -4,7 +4,7 @@ import { h } from '../ui.js';
 import { agora, dizerLugar, fechado, nomeDoPasso } from '../trilhas.js';
 import { ajustar, claridade } from '../cor.js';
 import { corDoLivro } from './encadernar.js';
-import { sorteio } from './marmore.js';
+import { sorteio } from './sorteio.js';
 import { FIGURAS } from './figuras.js';
 
 const B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', VALOR = Object.fromEntries([...B].map((c, i) => [c, i]));

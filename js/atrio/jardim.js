@@ -1,5 +1,5 @@
 // O jardim dos nichos sem livros: uma parede pintada, à maneira dos jardins romanos de Livia, em Prima Porta.
-import { sorteio } from './marmore.js';
+import { sorteio } from './sorteio.js';
 
 export function pintarJardim(L = 512, A = 1024) {
   const c = document.createElement('canvas'); c.width = L; c.height = A;

@@ -1,7 +1,7 @@
 // A sala: nichos, colunas, arcos, cúpula e piso, em uma malha só. Cada ponto leva o número do material, que `glsl.js` pinta.
 import { BufferGeometry, Float32BufferAttribute } from '../../vendor/three.min.js';
 import { NICHO, noMundo } from './planta.js';
-import { sorteio } from './marmore.js';
+import { sorteio } from './sorteio.js';
 
 export const PISO = .1, AGUA = .035, DOMO = 3.56;
 export const raioDaAgua = p => p.R - .42;
@@ -34,6 +34,12 @@ class Obra {
       for (let j = 0; j <= seg; j++) { const t = de + (ate - de) * j / seg, S = Math.sin(t), C = -Math.cos(t); this.ponto([c[0] + S * r, c[1] + y, c[2] + C * r], [S * ty / q * s, -tr / q * s, C * ty / q * s], [j / seg * uvx, uvs ? uvs[i] : (y - perfil[0][1]) / H], m, teto); }
     });
     for (let i = 0; i < k - 1; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j, b = a + seg + 1; this.idx.push(a, a + 1, b + 1, a, b + 1, b); }
+  }
+  /** Haste reta entre dois pontos do mundo, com raio em cada ponta. */
+  haste(a, b, ra, rb, m, seg = 10) {
+    const d = b.map((v, i) => v - a[i]), q = Math.hypot(...d), e = d.map(v => v / q), u = Math.hypot(e[2], e[0]) > .01 ? [e[2], 0, -e[0]] : [1, 0, 0], L = Math.hypot(...u), U = u.map(v => v / L), V = [e[1] * U[2] - e[2] * U[1], e[2] * U[0] - e[0] * U[2], e[0] * U[1] - e[1] * U[0]];
+    const N = t => U.map((v, i) => v * Math.cos(t) + V[i] * Math.sin(t)), P = (c, r, n) => c.map((v, i) => v + n[i] * r);
+    for (let i = 0; i < seg; i++) { const n0 = N(i / seg * Math.PI * 2), n1 = N((i + 1) / seg * Math.PI * 2); this.quatro([P(a, ra, n0), P(a, ra, n1), P(b, rb, n1), P(b, rb, n0)], [n0, n1, n1, n0], [[i / seg, 0], [(i + 1) / seg, 0], [(i + 1) / seg, q], [i / seg, q]], m); }
   }
   /** Meia-lua de frente (luneta ou topo do arco). `uv(x, y)` devolve a coordenada na imagem. */
   meiaLua(v, yc, r, z, m, uv, seg = 20) {
@@ -70,6 +76,10 @@ const VASOS = [
   [[.036, 0], [.038, .008], [.020, .018], [.050, .05], [.078, .085], [.080, .10], [.070, .115], [.066, .12], [.074, .135], [.070, .137]],
   [[.022, 0], [.026, .006], [.016, .016], [.034, .06], [.040, .12], [.036, .17], [.018, .20], [.016, .23], [.026, .25], [.022, .252]],
 ];
+
+// a tocha: um cesto de ferro na ponta de uma haste de madeira, presa à coluna por dois anéis
+const CESTO = [[.004, -.02], [.026, -.012], [.040, .02], [.052, .07], [.060, .115], [.064, .125], [.058, .128], [.048, .10]], BRASA = [[.0005, .118], [.030, .114], [.052, .10]];
+export const FOGO = { recuo: .25, base: 1.80 };   // a quanto da parede e em que altura a chama nasce; `glsl.js` usa os mesmos números
 
 /** Monta a sala para uma planta. Devolve {geometria, chamas:[[x,y,z]...], fundo} em que `fundo` é o comprimento da curva da cúpula. */
 export function construir(p, { inscricao, luneta }) {
@@ -124,11 +134,13 @@ export function construir(p, { inscricao, luneta }) {
     }
     // cornija de cima
     o.caixa(v, -meia, meia, TOPO, TOPO + .05, 0, .05, 0, 0, 'fb'); o.caixa(v, -meia, meia, TOPO + .05, TOPO + .11, 0, .09, 0, 0, 'fcb'); o.frente(v, -meia, meia, TOPO + .11, TOPO + .13, 0, 0);
-    // coluna no encontro com o próximo nicho, e a lamparina
+    // coluna no encontro com o próximo nicho, e a tocha
     const t = (v + .5) * p.passoAng, rc = p.R / Math.cos(p.passoAng / 2) - .03, c = [Math.sin(t) * rc, .5, -Math.cos(t) * rc]; c[1] = .56;
     o.torno(c, BASE, 22, 0); o.torno(c, FUSTE, 22, 10); o.torno(c, CAPITEL, 22, 9); o.torno([c[0], 2.62, c[2]], [[.13, 0], [.14, .015], [.14, .05], [.12, .06], [.12, .4], [.15, .46]], 4, 0, { de: t + Math.PI / 4, ate: t + Math.PI / 4 + Math.PI * 2 });
-    const rl = p.R - .17, q = [Math.sin(t) * rl, 1.98, -Math.cos(t) * rl]; o.torno(q, [[.004, -.03], [.02, -.022], [.045, 0], [.05, .018], [.046, .02], [.02, .004]], 14, 9);
-    o.torno([Math.sin(t) * (rl + .05), 1.95, -Math.cos(t) * (rl + .05)], [[.007, 0], [.007, .02]], 6, 9); chamas.push([q[0], 2.06, q[2]]);
+    const no = (r, y) => [Math.sin(t) * r, y, -Math.cos(t) * r], topo = no(p.R - FOGO.recuo, FOGO.base - .11);
+    for (const y of [1.26, 1.46]) o.torno([c[0], y, c[2]], [[.080, 0], [.092, .004], [.092, .03], [.080, .034]], 20, 17);
+    o.haste(no(p.R - .075, 1.08), topo, .012, .019, 1); o.haste(no(p.R - .03, 1.275), no(p.R - .135, 1.275), .009, .009, 17); o.haste(no(p.R - .03, 1.475), no(p.R - .185, 1.475), .009, .009, 17);
+    o.torno(topo, CESTO, 14, 17); o.torno(topo, BRASA, 14, 16); chamas.push(no(p.R - FOGO.recuo, FOGO.base));
   }
 
   // faixa de mosaico, cúpula, óculo, piso e borda da água

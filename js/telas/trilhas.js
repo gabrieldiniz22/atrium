@@ -34,7 +34,7 @@ function acompanhar(el, redesenhar) {
   let largura = el.clientWidth;
   const parar = aoMudar(fn), observador = new ResizeObserver(() => { if (el.clientWidth !== largura) { largura = el.clientWidth; fn(); } });
   observador.observe(el);
-  if (document.fonts && !document.fonts.check('400 17px Junicode')) document.fonts.load('400 17px Junicode').then(() => el.isConnected && fn());
+  if (document.fonts && !document.fonts.check("400 17px 'Literata Titulo'")) document.fonts.load("400 17px 'Literata Titulo'").then(() => el.isConnected && fn());
   return () => { parar(); observador.disconnect(); };
 }
 function telaPerdida(el) {

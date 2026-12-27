@@ -105,7 +105,7 @@ Base (pronta; mude só se houver erro, e avise):
 
 - `js/modelo.js`: `novoLivro`, `normalizarISBN`, `estimarEspessura`, `medidasDe`, `autorParaOrdenar`, `semAcento`, `STATUS`, `USOS`, `TEMAS_INICIAIS`.
 - `js/dados.js`: `abrir`, `livros`, `livro`, `salvarLivro`, `salvarVarios`, `apagarLivro`, `biblioteca`, `salvarBiblioteca`, `preferencia`, `salvarPreferencia`, `aoMudar`, e para a sincronização `pendentes`, `marcarEnviados`, `mesclar`.
-- `js/ui.js`: `h`, `aviso`, `abrirFolha`, `confirmar`, `campo`, `icone`.
+- `js/ui.js`: `h`, `aviso`, `abrirFolha`, `confirmar`, `campo`, `icone`, `suspenso`, `porCima` (o que o gesto de voltar fecha).
 - `js/app.js`: navegação. Cada tela exporta `montar(el)` e devolve uma função que desmonta.
 
 Cadastro:
@@ -113,7 +113,7 @@ Cadastro:
 - `js/busca.js`: `buscarPorISBN(isbn, {fetch})` devolve `{livro: dados parciais, fontes:[texto], falhas:[texto]}`, com `livro` null quando ninguém conhece o ISBN; `buscarPorTitulo(texto, {fetch})` devolve lista de dados parciais; `sugerirTema(assuntos, temas)`.
 - `js/leitor.js`: `iniciarLeitor(el, aoLer)` devolve `{parar()}`. Chama `aoLer(isbn13)` uma vez por livro.
 - `js/cor.js`: `corDominante(pixels)` pura; `corDaImagem(url ou File)` devolve '#rrggbb' ou null.
-- `js/importar.js`: `lerLista(texto)` devolve `{livros:[dados parciais], ignoradas:[{linha, texto, motivo}]}`.
+- `js/importar.js`: `lerLista(texto, {temas})` devolve `{livros:[dados parciais], ignoradas:[{linha, texto, motivo}]}`.
 - `js/telas/adicionar.js` e `js/telas/ficha.js` (`abrirFicha(id)`, a ficha de edição do livro, usada por todas as telas).
 
 Ordenação e estante:
@@ -138,10 +138,10 @@ Aprendizados:
 
 Sala:
 
-- Só conta, sem tela: `js/atrio/planta.js` (`planta(grupos, jeito)`: nichos e o lugar de cada livro, em metros) e `js/atrio/tempo.js` (`luzDaHora(h)`).
-- Desenho em duas dimensões: `js/atrio/encadernar.js` (capa, lombada, quarta capa, em centímetros), `js/atrio/marmore.js` (`papel(semente)`), `js/atrio/paginas.js`, `js/atrio/jardim.js`.
+- Só conta, sem tela: `js/atrio/planta.js` (`planta(grupos, jeito)`: nichos e o lugar de cada livro, em metros; `areasDosLivros`, `temLivros` e `prenderOlhar`: até onde a vista de perto pode ir).
+- Desenho em duas dimensões: `js/atrio/encadernar.js` (capa, lombada, guarda, quarta capa, em centímetros), `js/atrio/emblemas.js` (`emblemaDe(livro)`, `emblemaDoNome(tema)`, a luneta e o fundo da água), `js/atrio/paginas.js`, `js/atrio/jardim.js`. `js/atrio/tracos.js` é gerado por `ferramentas/emblemas.cjs`. `js/atrio/letras.js` diz que letra usar em tela, e `js/atrio/sorteio.js` é o acaso com semente.
 - Três dimensões: `js/atrio/cena.js` (câmera, gestos, laço), `js/atrio/arquitetura.js` (a malha), `js/atrio/glsl.js` (luz e materiais), `js/atrio/acervo.js` (todos os livros em um desenho só), `js/atrio/volume.js` (o livro na mão).
-- `js/telas/atrio.js`: o que fica por cima da cena. A sala é montada uma vez e fica de uma tela para a outra. `js/luz.js`: a cor do app conforme a hora.
+- `js/telas/atrio.js`: o que fica por cima da cena. A sala é montada uma vez e fica de uma tela para a outra.
 
 Sincronização:
 
@@ -179,7 +179,7 @@ Sincronização:
 25. Na sala, cada livro aparece exatamente uma vez, no nicho do seu grupo, na ordem escolhida, sem cobrir outro, sem passar da largura do nicho e sem furar a prateleira de cima. Tocar nele acha ele.
 26. Sem WebGL 2, ou se a placa de vídeo falhar, a estante volta às lombadas e tudo continua funcionando.
 27. O que se faz na sala com o dedo se faz também com o teclado ou por botão. Com movimento reduzido nada voa, e o que mudou já aparece no lugar.
-28. A luz muda sem saltos durante o dia inteiro. Sol e lua só trocam de lugar com a luz apagada.
+28. É sempre noite, na sala e no app inteiro, com uma tocha acesa em cada coluna. Nada muda com a hora. Com movimento reduzido, o fogo fica parado e aceso.
 29. O código de barras da quarta capa é o do ISBN do livro, e a câmera do app o lê.
 30. No mosaico, cada pedra é de um passo e nenhum passo fica sem pedra. A mesma trilha tem sempre a mesma figura e os mesmos pedaços, enquanto não mudar o número de passos.
 31. Busca sem resultado não esvazia a sala: avisa e oferece mostrar todos.
@@ -195,11 +195,17 @@ Sincronização:
 41. O filtro ligado na estante está sempre à vista, e um toque o tira. Todo painel suspenso fecha com Escape e devolve o foco ao botão.
 42. Livro lido fora da estante não conta como livro dela. Quando chega de verdade, por câmera, busca ou lista, é o mesmo livro e mantém nota, data e resenha. A versão antiga do app, que não conhece esses campos, não os apaga.
 43. Trazer do Skoob só acrescenta: situação, nota, data, resenha ou dado que a pessoa já tenha aqui não muda. Trazer o mesmo arquivo de novo não faz nada, e a importação inteira pode ser desfeita.
+44. A sala só chega perto de prateleira com livros, por toque, pinça ou roda. De perto, o olhar não passa do primeiro nem do último livro, nem das prateleiras usadas. Placa, prateleira vazia, jardim, água e teto não têm vista de perto. Dois toques fora de um livro afastam.
+45. As setas dos nichos ficam no mesmo ponto da tela, qualquer que seja o nome entre elas. De perto, passam ao nicho vizinho sem se afastar, se ele tiver livros.
+46. O nome do nicho abre a lista de todos, e escolher um vira a sala até ele. Quando o tema em que se está sai da sala, por busca ou outra ordem, ela vira para o primeiro nicho com livros.
+47. Dois toques seguidos não selecionam texto em controle nenhum, e em um livro valem um só. O que se lê em parágrafo e o que se escreve continua podendo ser copiado.
+48. Nenhuma arte é abstrata: capa, guarda, luneta, caderno e fundo da água mostram uma figura reconhecível. A do livro vem do título e, sem pista nele, do tema, e é sempre a mesma.
+49. No celular, voltar fecha primeiro o que está por cima (folha, livro na mão, vista de perto) e só depois troca de tela. Folha com texto não guardado pergunta antes.
 
 ## Texto e visual
 
 - Português do Brasil, frases curtas, tratamento por "você". Sem emoji, sem itálico, sem travessão, sem ponto do meio separando dados, sem maiúsculas em rótulo. A exceção são as inscrições na pedra e na faixa da sala.
-- Azul lápis da cúpula, vermelho das inscrições, ouro e pedra. Menu, painéis e botões por cima da cena são de vidro lápis, de cantos redondos, de dia e de noite. O vermelho marca o que está ativo ou se pode mudar; o ouro faz esse papel sobre o azul. De dia o app é pedra clara, de noite é o céu; a pessoa pode fixar um dos dois em Ajustes.
-- Junicode nos títulos, nas frases e nos livros, com a largura como recurso na lombada. Ysabeau nos controles e textos pequenos.
+- Sempre noite: azul lápis da cúpula, vermelho das inscrições, ouro à luz do fogo. Menu, painéis e botões por cima da cena são de vidro lápis, de cantos redondos. O vermelho marca o que está ativo ou se pode mudar; o ouro faz esse papel sobre o azul.
+- Literata nos títulos, nas frases e nos livros, em dois cortes: `--fonte` para títulos, capas e lombadas, `--leitura` para o que se lê em parágrafo. Source Sans, com o nome Atrium Texto, nos controles e textos pequenos (`--texto`).
 - O alto de cada tela é um pedaço da cúpula. Na sala, a cena é o conteúdo e por cima dela fica só o que se usa.
 - Alvos de toque com 44 px ou mais, foco visível, contraste AA, `prefers-reduced-motion` respeitado. Funciona de 360 px a 1440 px sem rolagem lateral da página.

@@ -295,8 +295,10 @@ const TITULO_MD = /^\s{0,3}(#{1,6})\s+(.*)$/;
 /**
  * Devolve `{livros, ignoradas}`. `livros` são dados parciais prontos para `salvarVarios`;
  * `ignoradas` traz `{linha, texto, motivo}` de cada linha que não virou livro. Nada some em silêncio.
+ * `temas` são os nomes que a biblioteca já tem: "Título; Autor; Filosofia" põe o livro em Filosofia.
  */
-export function lerLista(textoColado) {
+export function lerLista(textoColado, { temas = [] } = {}) {
+  const temaCom = new Map(temas.map(t => [semAcento(t), t]));
   const linhas = String(textoColado ?? '').replace(/\r\n?/g, '\n').split('\n');
   const livros = [], ignoradas = [], origem = [];
   const ignorar = (i, motivo) => ignoradas.push({ linha: i + 1, texto: linhas[i].trim().slice(0, LIMITE), motivo });
@@ -391,8 +393,9 @@ export function lerLista(textoColado) {
       continue;
     }
 
-    const r = lerItem(corpo);
-    if (r.motivo) ignorar(i, r.motivo); else guardar({ ...secao(), ...r.livro }, i, { forma: r.forma, partes: r.partes });
+    const fimTema = corpo.match(/^(.*[,;|\t].*\S)\s*[,;|\t]\s*([^,;|\t]+)$/), seu = fimTema && temaCom.get(semAcento(semMarcas(fimTema[2])));
+    const r = lerItem(seu ? fimTema[1] : corpo);
+    if (r.motivo) ignorar(i, r.motivo); else guardar({ ...secao(), ...r.livro, ...(seu ? { tema: seu } : {}) }, i, { forma: r.forma, partes: r.partes });
     semCodigo(i, r.codigo);
   }
 

@@ -22,13 +22,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* dois toques seguidos não selecionam nada nos controles; o que se lê e o que se escreve continua podendo ser copiado */
 body { -webkit-user-select: none; user-select: none; }
-input, textarea, [contenteditable], .li, .copiavel, .copiavel * { -webkit-user-select: text; user-select: text; }
+input, textarea, .li, :is(.tela:not(.com-atrio), dialog) p { -webkit-user-select: text; user-select: text; }
+.tela > header p { -webkit-user-select: none; user-select: none; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; background: var(--parede); }
+html { -webkit-text-size-adjust: 100%; background: var(--parede); touch-action: manipulation; }
 body {
   margin: 0; background: var(--parede); color: var(--tinta); font: 400 17px/1.5 var(--texto); font-variant-numeric: lining-nums; min-height: 100dvh;
 }
-h1, h2, h3 { margin: 0; line-height: 1.08; text-wrap: balance; font-family: var(--fonte); font-weight: 400; }
+h1, h2, h3 { margin: 0; line-height: 1.16; text-wrap: balance; font-family: var(--fonte); font-weight: 400; }
 h1 { font-size: 40px; letter-spacing: -.012em; }
 h2 { font-size: 26px; }
 h3 { font-size: 21px; }

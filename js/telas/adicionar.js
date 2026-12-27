@@ -377,7 +377,7 @@ function abrirLista() {
 
   function ler() {
     clearTimeout(relogio);
-    const { livros: lidos, ignoradas } = lerLista(texto.value);
+    const { livros: lidos, ignoradas } = lerLista(texto.value, { temas: biblioteca().temas });
     // troca só onde há um autor para virar título
     const certos = trocado ? lidos.map(l => (l.autores?.length && l.titulo ? { ...l, titulo: l.autores.join(', '), autores: [l.titulo] } : l)) : lidos;
     const r = conferirLista(certos, livros());

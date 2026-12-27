@@ -1,6 +1,6 @@
 # Atrium
 
-Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, mostra a biblioteca em uma sala de três dimensões com a luz da hora, sugere em que prateleira cada um vai, acompanha trilhas de leitura e reúne o que você aprendeu em perguntas com as suas respostas. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
+Aplicativo para organizar uma biblioteca pessoal por conteúdo, tamanho e cor. Cadastra livros pelo código de barras, mostra a biblioteca em uma sala de três dimensões, à noite, com tochas acesas, sugere em que prateleira cada um vai, acompanha trilhas de leitura e reúne o que você aprendeu em perguntas com as suas respostas. Funciona no celular e no computador, instala na tela inicial e abre sem internet.
 
 É um site estático: HTML, CSS e módulos JavaScript, sem etapa de montagem. O que está no repositório é o que vai ao ar.
 
@@ -25,7 +25,7 @@ npm run servir    # abre em http://localhost:8080
 
 A câmera só funciona em https ou em localhost.
 
-Há também três percursos no navegador, `testes/tela/trilhas.cjs`, `testes/tela/atrio.cjs` e `testes/tela/aprendizados.cjs`, que precisam do Playwright.
+Há também percursos no navegador, em `testes/tela/`, que precisam do Playwright.
 
 ## Como está dividido
 
@@ -40,14 +40,14 @@ Há também três percursos no navegador, `testes/tela/trilhas.cjs`, `testes/tel
 | `js/trilhas.js`, `js/vitrine.js`, `js/telas/trilhas.js`, `js/telas/passo.js`, `js/telas/tabua.js` | Trilhas de leitura |
 | `js/questoes.js`, `js/telas/aprendizados.js`, `js/telas/pergunta.js`, `js/telas/voz.js` | Aprendizados: perguntas, respostas e a conversa com as notas do Obsidian |
 | `js/skoob.js`, `js/telas/skoob.js` | Trazer do Skoob os livros lidos, as notas e as resenhas |
-| `js/atrio/`, `js/telas/atrio.js`, `js/luz.js` | A sala, o livro na mão, os mosaicos, as capas e os papéis desenhados |
+| `js/atrio/`, `js/telas/atrio.js` | A sala, as tochas, o livro na mão, os mosaicos, as capas e as figuras |
 | `js/sincronizar.js`, `js/copia.js`, `js/arquivos.js`, `js/qr.js` | Planilha, cópia de segurança, arquivos e código para ligar outro aparelho |
 | `servidor/Codigo.gs` | O lado da planilha, em Google Apps Script |
 | `sw.js`, `manifest.json`, `js/instalar.js`, `icones/` | Instalação e uso sem internet |
 | `docs/referencias.md`, `docs/trilha.md` | De onde vieram o visual e as escolhas da trilha de leitura |
-| `ferramentas/mosaicos.cjs` | Desenha as figuras dos mosaicos e calcula as pedras. Só se roda para mudar um desenho |
+| `ferramentas/` | `mosaicos.cjs` calcula as pedras dos mosaicos, `emblemas.cjs` separa as figuras das capas e `letras.py` recorta as letras. Só se rodam para mudar um desenho ou uma letra |
 | `testes/` | Testes. `planilha-simulada.js` faz o papel do Google |
 
 ## Créditos
 
-Dados dos livros: BrasilAPI, Google Books e Open Library. Letras Junicode, de Peter S. Baker, e Ysabeau, de Christian Thalmann (OFL). Sala com three.js (MIT). Leitor html5-qrcode (Apache 2.0).
+Dados dos livros: BrasilAPI, Google Books e Open Library. Letras Literata, da TypeTogether, e Source Sans, da Adobe (OFL). Figuras das capas de [Game-icons.net](https://game-icons.net), de Lorc, Delapouite e outros (CC BY 3.0). Sala com three.js (MIT). Leitor html5-qrcode (Apache 2.0).

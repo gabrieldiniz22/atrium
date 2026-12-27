@@ -37,12 +37,13 @@ const pagina = () => {
       k(9); for (let i = 0; i < 17; i++) folha(c, -.80 + i * .1, .84, .085, -1.57 + (i % 3 - 1) * .4); k(3); 
       for (const s of [-1, 1]) { k(8); elipse(c, s * .47, .56, .155, .092, s * -.25); elipse(c, s * .355, .455, .062, .062); poli(c, [[s * .56, .55], [s * .84, .70], [s * .80, .60]]); k(4); elipse(c, s * .45, .60, .085, .046, s * -.25); k(7); poli(c, [[s * .30, .44], [s * .215, .465], [s * .30, .485]]); k(1); elipse(c, s * .345, .445, .016, .016); traco(c, .018, [[s * .46, .64], [s * .46, .75]]); }
     } },
-    labirinto: { cores: ['#1b2140', '#1f3a6e', '#8c2a24', '#efe5cc', '#c98a2c', '#2f6a72', '#e6b13c', '#b5452f', '#d8cba8'], fn(c, k) {
-      k(4); elipse(c, 0, 0, .96, .96); const an = 7, w = .052; const raio = i => .24 + i * .105;
-      const falhas = [[4.71, .30], [1.4, .24], [3.6, .20], [.4, .17], [5.3, .15], [2.5, .135], [4.71, .125]];
-      for (let i = 0; i < an; i++) { k(i % 3 === 2 ? 3 : 2); const r = raio(i), [a, m] = falhas[i]; c.lineWidth = w * C; c.beginPath(); c.arc(C, C, r * C, a + m, a - m + Math.PI * 2); c.stroke(); }
-      k(2); for (let i = 0; i < an - 1; i++) { const a = falhas[i][0] + falhas[i][1] + (i % 2 ? .5 : -1.1); traco(c, w, [[Math.cos(a) * raio(i), Math.sin(a) * raio(i)], [Math.cos(a) * raio(i + 1), Math.sin(a) * raio(i + 1)]]); }
-      k(7); c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? .07 : .175; c.lineTo(P(Math.cos(a) * r), P(Math.sin(a) * r)); } c.fill(); k(3); elipse(c, 0, 0, .045, .045);
+    leao: { cores: ['#1d1a24', '#8f4419', '#c4702a', '#f0e2c0', '#e2a83c', '#6b3114', '#f0c763', '#a8321e', '#d98b36'], fn(c, k) {
+      for (const [r, n, t, q] of [[.70, 20, .25, 2], [.58, 18, .24, 3], [.47, 15, .22, 9]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + r * 7; k(i % 3 ? q : q === 2 ? 6 : 2); folha(c, Math.cos(a) * r, .02 + Math.sin(a) * r, t, a); }
+      for (const s of [-1, 1]) { k(9); elipse(c, s * .33, -.38, .135, .135); k(6); elipse(c, s * .335, -.375, .075, .075); }
+      k(5); elipse(c, 0, 0, .40, .44); k(7); poli(c, [[-.07, -.40], [.07, -.40], [.095, .06], [-.095, .06]]);
+      k(4); for (const s of [-1, 1]) elipse(c, s * .115, .21, .165, .13); elipse(c, 0, .34, .13, .09); k(8); elipse(c, 0, .325, .062, .045);
+      k(6); poli(c, [[-.115, .04], [.115, .04], [0, .175]]); k(1); traco(c, .026, [[0, .16], [0, .25]]); for (const s of [-1, 1]) traco(c, .026, [[0, .25], [s * .13, .285]]);
+      for (const s of [-1, 1]) { k(4); elipse(c, s * .195, -.10, .095, .062); k(1); elipse(c, s * .185, -.10, .048, .052); k(6); traco(c, .04, [[s * .10, -.19], [s * .30, -.215]]); k(1); for (let i = 0; i < 2; i++) elipse(c, s * (.12 + i * .07), .20 + i * .02, .014, .014); }
     } },
     pavao: { cores: ['#17142a', '#1f4a9a', '#12306e', '#efe2c2', '#1f7a6c', '#3fa389', '#e6b23a', '#c8592e', '#7cc0a0'], fn(c, k) {
       k(5); c.beginPath(); c.moveTo(P(0), P(.40)); c.arc(P(0), P(.10), .88 * C, Math.PI * .93, Math.PI * 2.07); c.closePath(); c.fill();

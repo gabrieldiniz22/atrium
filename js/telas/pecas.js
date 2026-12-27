@@ -17,7 +17,7 @@ export function letraSobre(cor) {
 /** A lombada em proporção: `escala` é quantos px valem 1 cm. */
 export function lombada(livro, escala, { titulo = false } = {}) {
   const m = medidasDe(livro), largura = Math.max(4, m.espessura * escala);
-  if (titulo && livro.cor && largura >= 8) {
+  if (titulo && largura >= 8) {
     const c = tela(m.espessura, m.altura, escala * Math.min(3, devicePixelRatio || 1)); desenharLombada(c, livro, m.espessura, m.altura);
     c.canvas.style.cssText = `width:${largura}px;height:${m.altura * escala}px`; c.canvas.className = 'fi-lombada'; c.canvas.setAttribute('aria-hidden', 'true');
     return c.canvas;

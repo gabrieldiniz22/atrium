@@ -12,7 +12,7 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     await p.evaluate(async L => { const D = await import('/js/dados.js'); await D.salvarVarios(L.map(([titulo, a, tema, altura, espessura, cor]) => ({ titulo, autores: a ? [a] : [], tema, altura, espessura, largura: altura && 14, cor }))); location.hash = '#estante'; }, livros);
     if (!sem3d) { await p.locator('.at-sala').waitFor({ timeout: 40000 }); await p.waitForFunction(async () => (await import('/js/telas/atrio.js')).atrioDeTeste()?.p, null, { timeout: 40000 }); }
     const a = (fn, x) => p.evaluate(`(async()=>{const a=(await import('/js/telas/atrio.js')).atrioDeTeste();return (${fn})(a,${JSON.stringify(x ?? null)})})()`), corre = s => a('(a,s)=>a.adiantar(s)', s);
-    if (!sem3d) await corre(3);
+    if (!sem3d) { await a('a=>{a.nitidez=.35;a.medir()}'); await corre(3); }   // imagem grossa: sem placa de vídeo, é o que deixa o teste andar
     return { p, c, a, corre };
   };
   const onde = (a, t) => a(`(a,t)=>{const l=a.p.livros.find(l=>l.titulo===t),q=a.naTela(l.id),r=a.tela.getBoundingClientRect();return{x:q.x+r.left,y:q.y+r.top}}`, t);
@@ -63,7 +63,8 @@ const L = [['República', 'Platão', 'Filosofia', 25, 2.2, '#24405e'], ['Fédon'
     await p.keyboard.down('Control'); await p.mouse.move(500, 300); await p.mouse.wheel(0, -400); await p.waitForTimeout(300); await p.keyboard.up('Control'); assert.equal(await a('a=>a.quer.d'), longe, 'roda no jardim');
     await a('(a,v)=>a.virar(v)', vao); await corre(2); const q = await noNicho(a, vao, (area.pe + area.topo) / 2 + .1); await p.mouse.click(q.x, q.y); assert.ok(await a('a=>a.perto')); await corre(2);
     await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(500, 680, { steps: 6 }); await p.mouse.up(); await corre(1); const y = await a('a=>a.quer.y'); assert.ok(y <= area.y1 + 1e-6 && y >= area.y0 - 1e-6, 'arrastar não sai dos livros');
-    await p.getByRole('button', { name: 'Voltar à sala' }).click(); assert.equal(await a('a=>a.perto'), false); await c.close();
+    await p.getByRole('button', { name: 'Voltar à sala' }).click(); assert.equal(await a('a=>a.perto'), false);
+    await a('(a,v)=>a.virar(v,{perto:true})', vao); await corre(2); const vaga = await noNicho(a, vao, area.pe - .05); await p.mouse.dblclick(vaga.x, vaga.y); assert.equal(await a('a=>a.perto'), false, 'dois toques fora de um livro afastam'); await c.close();
   });
   await caso('de perto, a seta passa ao nicho vizinho sem se afastar', async () => {
     const { p, c, a, corre } = await nova(); await a('a=>a.irAte(a.p.livros[0].id)'); await corre(1); await p.getByRole('button', { name: 'Próximo nicho' }).click(); assert.ok(await a('a=>a.perto')); await p.getByRole('button', { name: 'Nicho anterior' }).click(); await p.getByRole('button', { name: 'Nicho anterior' }).click(); assert.equal(await a('a=>a.perto'), false, 'no jardim não há o que ver de perto'); await c.close();

@@ -229,7 +229,8 @@ export class Atrio {
     if (agora - (this.chegou || -9999) < 480) return;
     if (a.tipo === 'agua') { this.pingar(a.x, a.z, 1.3); this.avisos.aoTocarAgua?.(); return; }
     if (a.tipo === 'livro' && (a.largura >= (dedo ? 13 : 7))) { this.avisos.aoTocar?.(a.id); return; }
-    if (this.perto) return;
+    // de perto, dois toques fora de um livro voltam para a sala
+    if (this.perto) { if (agora - (this.tocouFora || -9999) < 360) { this.tocouFora = 0; this.afastar(); this.#virou(); } else this.tocouFora = agora; return; }
     if (this.temLivros(a.vao, a.y)) { this.chegou = agora; this.virar(a.vao, { perto: true, x: limitar(a.x, -.32, .32), y: a.y }); } else this.virar(a.vao);
     this.#virou();
   }
